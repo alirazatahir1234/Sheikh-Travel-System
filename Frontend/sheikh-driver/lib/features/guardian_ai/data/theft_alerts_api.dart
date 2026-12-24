@@ -42,19 +42,23 @@ class TheftAlertsApi {
   TheftAlertsApi(this._dio);
   final Dio _dio;
 
-  Future<List<TheftAlert>> active() async {
-    final res = await _dio.get<dynamic>(
+  /// [company]: the one a platform admin has chosen. Guardian AI does not read
+  /// it from the header as the other calls do, and would answer for every
+  /// company. The server ignores it for all other accounts.
+  Future<List<TheftAlert>> active({int? company}) async {
+    final res = await _dio.get<List<dynamic>>(
       '/guardian-ai/alerts',
-      queryParameters: {'status': 'Active'},
+      queryParameters: {
+        'status': 'Active',
+        if (company != null) 'tenantId': company,
+      },
     );
-    // This controller answers with a plain list, or one inside {data: …}.
-    var body = res.data;
-    if (body is Map) body = body['data'] ?? body['items'];
-    if (body is Map) body = body['items'];
-    if (body is! List) {
+    // This controller answers with a plain list, without the usual envelope.
+    final rows = res.data;
+    if (rows == null) {
       throw const FormatException('Guardian alerts: list expected');
     }
-    return body
+    return rows
         .whereType<Map<dynamic, dynamic>>()
         .map((e) => TheftAlert.fromJson(Map<String, dynamic>.from(e)))
         .toList();

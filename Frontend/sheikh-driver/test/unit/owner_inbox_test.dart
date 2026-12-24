@@ -1,10 +1,12 @@
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheikh_go_driver/core/l10n/l10n.dart';
+import 'package:sheikh_go_driver/core/l10n/owner_time.dart';
 import 'package:sheikh_go_driver/features/alerts/domain/owner_inbox.dart';
 import 'package:sheikh_go_driver/features/alerts/presentation/owner/inbox_words.dart';
 import 'package:sheikh_go_driver/features/compliance/domain/compliance_models.dart';
 import 'package:sheikh_go_driver/features/fleet/domain/fleet_models.dart';
+import 'package:sheikh_go_driver/features/fleet/domain/fleet_status.dart';
 import 'package:sheikh_go_driver/features/fleet/domain/vehicle_group.dart';
 import 'package:sheikh_go_driver/features/fleet/presentation/owner/vehicle_words.dart';
 import 'package:sheikh_go_driver/features/guardian_ai/data/theft_alerts_api.dart';
@@ -253,6 +255,31 @@ void main() {
       expect(cards.single.count, 34);
     });
 
+    test('a full list of a few vehicles still says there are others', () {
+      final cards = buildInbox(
+        InboxRows(
+          services: [for (var i = 0; i < 10; i++) service(1 + i % 4, -1)],
+          overdueServices: 5,
+        ),
+        now: now,
+      );
+      expect(cards.single.count, 10);
+    });
+
+    test('due today is not late, whatever the server counts', () {
+      final cards = buildInbox(
+        InboxRows(
+          services: [
+            service(1, 0),
+            for (var i = 2; i <= 10; i++) service(i, 9)
+          ],
+          overdueServices: 1,
+        ),
+        now: now,
+      );
+      expect(cards, isEmpty);
+    });
+
     test('all papers are one card; the date decides, not the status', () {
       final cards = buildInbox(
         InboxRows(
@@ -309,6 +336,74 @@ void main() {
     );
     expect(cards.firstWhere((c) => c.vehicleId == 1).driverPhone, isNull);
     expect(cards.firstWhere((c) => c.vehicleId == 2).driverPhone, isNotNull);
+  });
+
+  test('an alert without a driver is not put on whoever has it now', () {
+    final cards = buildInbox(
+      InboxRows(
+        alerts: [
+          alertRow(1, 'speed_exceeded', at: now),
+          alertRow(2, 'sos', vehicle: 2, severity: 'critical', at: now),
+        ],
+        fleet: [car(1, now: now), car(2, now: now)],
+      ),
+      now: now,
+    );
+    expect(cards, hasLength(2));
+    for (final c in cards) {
+      expect(c.driverName, isNull);
+      expect(c.driverPhone, isNull);
+    }
+  });
+
+  test('over the speed limit of the road is "too fast" too', () {
+    final cards = buildInbox(
+      InboxRows(
+        alerts: [
+          alertRow(1, 'road_speed_exceeded', speed: 96, at: now),
+          alertRow(2, 'speed_exceeded', speed: 90, at: now),
+        ],
+      ),
+      now: now,
+    );
+    expect(cards.single.kind, InboxKind.tooFast);
+    expect(cards.single.events.map((e) => e.id).toSet(), {1, 2});
+  });
+
+  test('an unknown tracker alarm is not called SOS', () {
+    final cards = buildInbox(
+      InboxRows(alerts: [alertRow(1, 'alarm', at: now)]),
+      now: now,
+    );
+    final w = InboxWords.of(en, cards.single, now: now);
+    expect('${w.title} ${w.sub}', isNot(contains('SOS')));
+    expect(w.sub, contains('Tracker alarm'));
+  });
+
+  test('Urdu: a number stays with its own words behind a Latin plate', () {
+    final ur = lookupAppLocalizations(const Locale('ur'));
+    expect(
+      joinParts(ur, ['TST-1', null, '3 X']),
+      '\u2068TST-1\u2069\u060C \u20683 X\u2069',
+    );
+    expect(joinParts(en, ['TST-1', '3 X']), 'TST-1, 3 X');
+  });
+
+  test('a normal message ends the alarm of a vehicle', () {
+    final before = [car(1, alarm: 'sos')];
+    final after = applyLiveUpdate(
+      before,
+      GpsPosition(
+        vehicleId: 1,
+        latitude: 31.5,
+        longitude: 74.3,
+        speed: 0,
+        ignition: false,
+        timestamp: DateTime.now(),
+      ),
+    );
+    expect(after.single.alarmType, isNull);
+    expect(rederiveStatuses(after).single.status, isNot(FleetTrackStatus.sos));
   });
 
   test('done list: seen notices and resolved SOS, not open ones', () {

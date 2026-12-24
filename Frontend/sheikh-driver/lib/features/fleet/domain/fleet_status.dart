@@ -252,6 +252,9 @@ List<FleetVehicleLocation> applyLiveUpdate(
     gsmSignal: update.gsmSignal,
     address: _preferAddress(existing.address, update.address),
     alarmType: update.alarmType,
+    // A normal packet ends the alarm, or the row turns back to SOS on the
+    // next sweep.
+    clearAlarm: true,
     driverPhone: (livePhone != null && livePhone.isNotEmpty)
         ? livePhone
         : existing.driverPhone,

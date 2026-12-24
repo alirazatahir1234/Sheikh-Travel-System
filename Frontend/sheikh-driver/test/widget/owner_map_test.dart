@@ -14,6 +14,7 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
         GoogleMapsFlutterPlatform,
         GroundOverlayUpdates,
         MethodChannelGoogleMapsFlutter;
+import 'package:sheikh_go_driver/features/alerts/presentation/owner_inbox_notifier.dart';
 import 'package:sheikh_go_driver/features/auth/data/auth_repository.dart';
 import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 import 'package:sheikh_go_driver/features/fleet/domain/fleet_models.dart';
@@ -154,6 +155,8 @@ void main() {
       brightness: brightness,
       overrides: [
         fleetHubProvider.overrideWith(() => hub ?? _Hub(_fleet())),
+        ownerInboxProvider
+            .overrideWith(() => FakeInbox(const OwnerInboxState())),
         fleetSessionProvider.overrideWithValue(session ?? ownerSession()),
       ],
     );
@@ -405,8 +408,7 @@ void main() {
     expect(map.count('camera#animate'), moves + 1);
   });
 
-  testWidgets('List goes to the vehicles when there is nothing behind',
-      (tester) async {
+  testWidgets('List goes to the vehicles', (tester) async {
     _PhoneMap(tester);
     final opened = await pump(tester);
     await tester.tap(find.text('List'));

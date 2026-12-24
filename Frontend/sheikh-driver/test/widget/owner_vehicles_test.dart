@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sheikh_go_driver/features/alerts/domain/owner_inbox.dart';
+import 'package:sheikh_go_driver/features/alerts/presentation/owner_inbox_notifier.dart';
 import 'package:sheikh_go_driver/features/auth/data/auth_repository.dart';
 import 'package:sheikh_go_driver/features/auth/domain/auth_models.dart';
 import 'package:sheikh_go_driver/features/fleet/data/admin_cross_tenant_api.dart';
@@ -80,6 +82,7 @@ void main() {
     PhoneCase? phone,
     Brightness brightness = Brightness.light,
     Widget? screen,
+    List<InboxCard> cards = const [],
   }) =>
       pumpPhone(
         tester,
@@ -90,6 +93,8 @@ void main() {
         brightness: brightness,
         overrides: [
           fleetHubProvider.overrideWith(() => hub ?? _Hub(_fleet())),
+          ownerInboxProvider
+              .overrideWith(() => FakeInbox(OwnerInboxState(cards: cards))),
           fleetSessionProvider.overrideWithValue(session ?? ownerSession()),
           adminCompaniesProvider.overrideWith(
             (ref) async => const [
@@ -192,9 +197,77 @@ void main() {
       'TST-103',
       'TST-104',
       'TST-105',
-      'TST-107',
+      // Never reported: by plate, under their own heading in No signal.
       'TST-106',
+      'TST-107',
     ]);
+  });
+
+  testWidgets('No signal: the ones that never reported have a heading',
+      (tester) async {
+    await pump(tester, group: VehicleGroup.noSignal);
+    final heading =
+        tester.getTopLeft(find.text('No tracker, or nothing sent yet')).dy;
+    expect(tester.getTopLeft(find.text('TST-105')).dy, lessThan(heading));
+    expect(tester.getTopLeft(find.text('TST-106')).dy, greaterThan(heading));
+    expect(tester.getTopLeft(find.text('TST-107')).dy, greaterThan(heading));
+  });
+
+  testWidgets('red and on top while its SOS is on the to-do list',
+      (tester) async {
+    await pump(
+      tester,
+      hub: _Hub([car(1, speed: 60, ignition: true), car(2)]),
+      cards: const [
+        InboxCard(key: 's', kind: InboxKind.sos, vehicleIds: {2}),
+      ],
+    );
+    final first = tester.widget<VehicleLines>(find.byType(VehicleLines).first);
+    expect(first.vehicle.vehicleId, 2);
+    expect(find.text('Pressed SOS, Parked'), findsOneWidget);
+    expect(_count(tester, 'Moving'), 1);
+    expect(_count(tester, 'Parked'), 1);
+  });
+
+  testWidgets('"Has an alert" and "No alert" ask the to-do list',
+      (tester) async {
+    await pump(
+      tester,
+      hub: _Hub([car(1), car(2), car(3)]),
+      cards: const [
+        InboxCard(key: 'p', kind: InboxKind.powerCut, vehicleIds: {2}),
+      ],
+    );
+    Future<void> choose(String name) async {
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Has an alert');
+    expect(find.text('TST-2'), findsOneWidget);
+    expect(_cards(), findsOneWidget);
+    await choose('No alert');
+    expect(find.text('TST-2'), findsNothing);
+    expect(_cards(), findsNWidgets(2));
+  });
+
+  testWidgets('a big number stays in one piece', (tester) async {
+    await pump(
+      tester,
+      phone: phoneCases[1],
+      hub: _Hub([for (var i = 1; i <= 2000; i++) car(i)]),
+    );
+    final number = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('2000').first,
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(number.size.height, lessThan(40));
   });
 
   testWidgets('words: no tracker, never sent, no driver, engine on',

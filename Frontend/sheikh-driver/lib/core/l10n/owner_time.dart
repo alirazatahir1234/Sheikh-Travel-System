@@ -33,8 +33,21 @@ int daysUntil(DateTime date, {DateTime? now}) {
       .inDays;
 }
 
+/// Closes [s] off (U+2068, U+2069) from the Urdu or Arabic text around it.
+/// Without that the "3" of "3 hours ago" jumps over to a Latin plate or name
+/// that stands before it.
+String setApart(AppLocalizations l10n, String s) =>
+    l10n.localeName.startsWith('en') ? s : '\u2068$s\u2069';
+
 /// "ABC-101, Main yard, 2 min ago", leaving out what is empty. Urdu and Arabic
 /// have their own comma.
-String joinParts(AppLocalizations l10n, Iterable<String?> parts) => parts
-    .where((p) => p != null && p.trim().isNotEmpty)
-    .join(l10n.localeName.startsWith('en') ? ', ' : '\u060C ');
+String joinParts(AppLocalizations l10n, Iterable<String?> parts) {
+  final said = [
+    for (final p in parts)
+      if (p != null && p.trim().isNotEmpty) p,
+  ];
+  if (l10n.localeName.startsWith('en')) return said.join(', ');
+  return said.length < 2
+      ? said.join()
+      : said.map((p) => setApart(l10n, p)).join('\u060C ');
+}

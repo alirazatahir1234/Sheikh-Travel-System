@@ -426,20 +426,20 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
       _selectedKind; // null = All, or 'vehicle' | 'driver' | 'trip' | 'booking'
   late bool _showFilters = widget.initialShowFilters;
 
-  static const _categories = <(String?, String, IconData)>[
-    (null, 'All', Icons.apps_rounded),
-    ('vehicle', 'Vehicles', Icons.local_shipping_outlined),
-    ('driver', 'Drivers', Icons.badge_outlined),
-    ('trip', 'Trips', Icons.route_outlined),
-    ('booking', 'Bookings', Icons.event_note_outlined),
-  ];
+  static List<(String?, String, IconData)> _categories(AppLocalizations l) => [
+        (null, l.all, Icons.apps_rounded),
+        ('vehicle', l.vehicles, Icons.local_shipping_outlined),
+        ('driver', l.drivers, Icons.badge_outlined),
+        ('trip', l.trips, Icons.route_outlined),
+        ('booking', l.bookings, Icons.event_note_outlined),
+      ];
 
-  static const _quickStatuses = <(String, String, Color)>[
-    ('online', 'Online', AppColors.success),
-    ('moving', 'Moving', AppColors.primary),
-    ('idle', 'Idle', AppColors.warning),
-    ('offline', 'Offline', AppColors.error),
-  ];
+  static List<(String, String, Color)> _quickStatuses(AppLocalizations l) => [
+        ('online', l.online, AppColors.success),
+        ('moving', l.moving, AppColors.primary),
+        ('idle', l.idle, AppColors.warning),
+        ('offline', l.offline, AppColors.error),
+      ];
 
   @override
   void dispose() {
@@ -487,6 +487,10 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
     final p = context.sg;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final visibleHits = _filteredHits;
+    final l10n = context.l10n;
+    final kinds = {
+      for (final (kind, label, _) in _categories(l10n)) kind: label
+    };
 
     return SafeArea(
       child: Padding(
@@ -520,8 +524,8 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                           borderRadius: BorderRadius.circular(12),
                           onTap: () =>
                               setState(() => _showFilters = !_showFilters),
-                          child: Padding(
-                            padding: const EdgeInsets.all(11),
+                          child: SizedBox.square(
+                            dimension: 48,
                             child: Icon(
                               Icons.tune_rounded,
                               size: 18,
@@ -536,126 +540,135 @@ class _UniversalSearchSheetState extends ConsumerState<_UniversalSearchSheet> {
                   ],
                 ),
               ),
-              if (_showFilters || _selectedKind != null) ...[
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    children: [
-                      for (final (kind, label, icon) in _categories)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: ChoiceChip(
-                            selected: _selectedKind == kind,
-                            onSelected: (_) =>
-                                setState(() => _selectedKind = kind),
-                            avatar: Icon(
-                              icon,
-                              size: 15,
-                              color: _selectedKind == kind
-                                  ? AppColors.primary
-                                  : p.textSecondary,
-                            ),
-                            label: Text(label),
-                            labelStyle: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _selectedKind == kind
-                                  ? AppColors.primary
-                                  : p.textPrimary,
-                            ),
-                            selectedColor:
-                                AppColors.primary.withValues(alpha: 0.12),
-                            backgroundColor: p.card,
-                            side: BorderSide(
-                              color: _selectedKind == kind
-                                  ? AppColors.primary
-                                  : p.border,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.dashQuickFleetFilter,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: p.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          for (final (statusKey, label, color)
-                              in _quickStatuses)
-                            ActionChip(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                unawaited(
-                                  context.push('/fleet?status=$statusKey'),
-                                );
-                              },
-                              avatar: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
+              if (_loading) const LinearProgressIndicator(minHeight: 2),
+              // One scroll for filters and results: above an open keyboard a
+              // small phone has no room for both.
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    if (_showFilters || _selectedKind != null) ...[
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Row(
+                          children: [
+                            for (final (kind, label, icon) in _categories(l10n))
+                              Padding(
+                                padding:
+                                    const EdgeInsetsDirectional.only(end: 8),
+                                child: ChoiceChip(
+                                  selected: _selectedKind == kind,
+                                  onSelected: (_) =>
+                                      setState(() => _selectedKind = kind),
+                                  avatar: Icon(
+                                    icon,
+                                    size: 15,
+                                    color: _selectedKind == kind
+                                        ? AppColors.primary
+                                        : p.textSecondary,
+                                  ),
+                                  label: Text(label),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _selectedKind == kind
+                                        ? AppColors.primary
+                                        : p.textPrimary,
+                                  ),
+                                  selectedColor:
+                                      AppColors.primary.withValues(alpha: 0.12),
+                                  backgroundColor: p.card,
+                                  side: BorderSide(
+                                    color: _selectedKind == kind
+                                        ? AppColors.primary
+                                        : p.border,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
                                 ),
                               ),
-                              label: Text(label),
-                              labelStyle: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: p.textPrimary,
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.l10n.dashQuickFleetFilter,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: p.textMuted,
                               ),
-                              backgroundColor: p.card,
-                              side: BorderSide(color: p.border),
-                              visualDensity: VisualDensity.compact,
                             ),
-                        ],
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                for (final (statusKey, label, color)
+                                    in _quickStatuses(l10n))
+                                  ActionChip(
+                                    onPressed: () {
+                                      Navigator.pop(context);
+                                      unawaited(
+                                        context
+                                            .push('/fleet?status=$statusKey'),
+                                      );
+                                    },
+                                    avatar: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: color,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    label: Text(label),
+                                    labelStyle: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.textPrimary,
+                                    ),
+                                    backgroundColor: p.card,
+                                    side: BorderSide(color: p.border),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-              if (_loading) const LinearProgressIndicator(minHeight: 2),
-              Expanded(
-                child: visibleHits.isEmpty
-                    ? Center(
+                    if (visibleHits.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
                         child: Text(
                           _ctrl.text.trim().length < 2
-                              ? context.l10n.typeAtLeast2Characters
-                              : context.l10n.noMatches,
+                              ? l10n.typeAtLeast2Characters
+                              : l10n.noMatches,
+                          textAlign: TextAlign.center,
                           style: TextStyle(color: p.textSecondary),
                         ),
-                      )
-                    : ListView.separated(
-                        itemCount: visibleHits.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (_, i) {
-                          final h = visibleHits[i];
-                          return ListTile(
-                            leading: Icon(_iconFor(h.kind)),
-                            title: Text(h.title),
-                            subtitle: Text('${h.kind} · ${h.subtitle}'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              unawaited(context.push(h.route));
-                            },
-                          );
+                      ),
+                    for (final (i, h) in visibleHits.indexed) ...[
+                      if (i > 0) const Divider(height: 1),
+                      ListTile(
+                        leading: Icon(_iconFor(h.kind)),
+                        title: Text(h.title),
+                        subtitle: Text(
+                          '${kinds[h.kind] ?? h.kind} · ${h.subtitle}',
+                        ),
+                        onTap: () {
+                          Navigator.pop(context);
+                          unawaited(context.push(h.route));
                         },
                       ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),

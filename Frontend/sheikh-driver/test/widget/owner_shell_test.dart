@@ -129,6 +129,23 @@ void main() {
     expect(find.byType(DraggableAiAssistantBubble), findsNothing);
   });
 
+  testWidgets('the list is checked again after a page that can settle things',
+      (tester) async {
+    final router = await _pump(tester);
+    final inbox = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    ).read(ownerInboxProvider.notifier) as FakeInbox;
+    router.go('/alerts');
+    await tester.pumpAndSettle();
+    expect(inbox.refreshes, 0);
+    router.push('/documents').ignore();
+    await tester.pumpAndSettle();
+    expect(inbox.refreshes, 0);
+    await _back(tester);
+    expect(find.text('new /alerts'), findsOneWidget);
+    expect(inbox.refreshes, 1);
+  });
+
   testWidgets('other roles keep their screens', (tester) async {
     final router = await _pump(
       tester,

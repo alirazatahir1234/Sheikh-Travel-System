@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,10 +54,12 @@ class _Theft extends TheftAlertsApi {
   _Theft() : super(Dio());
   int calls = 0;
   int? status;
+  final companies = <int?>[];
 
   @override
-  Future<List<TheftAlert>> active() async {
+  Future<List<TheftAlert>> active({int? company}) async {
     calls++;
+    companies.add(company);
     if (status != null) {
       final o = RequestOptions(path: '/guardian-ai/alerts');
       throw DioException(
@@ -72,11 +75,13 @@ class _Theft extends TheftAlertsApi {
 class _Service extends MaintenanceApi {
   _Service() : super(Dio());
   bool fail = false;
+  Completer<void>? gate;
   int calls = 0;
 
   @override
   Future<MaintenanceDashboard> getDashboard() async {
     calls++;
+    if (gate != null) await gate!.future;
     if (fail) throw DioException(requestOptions: RequestOptions());
     return const MaintenanceDashboard(kpis: MaintenanceKpis.empty);
   }
@@ -109,6 +114,7 @@ class _Fleet extends FleetApi {
 class _Admin extends AdminCrossTenantApi {
   _Admin() : super(Dio());
   bool fail = false;
+  Completer<void>? gate;
 
   /// Vehicles on the server; null gives one per company.
   int? total;
@@ -119,6 +125,7 @@ class _Admin extends AdminCrossTenantApi {
     int page = 1,
     int pageSize = 200,
   }) async {
+    if (gate != null) await gate!.future;
     if (fail) throw DioException(requestOptions: RequestOptions());
     if (total == null) return [car(companyId ?? 99)];
     final from = (page - 1) * pageSize;
@@ -127,6 +134,10 @@ class _Admin extends AdminCrossTenantApi {
     ];
   }
 }
+
+void _phone(AppLifecycleState state) =>
+    TestWidgetsFlutterBinding.ensureInitialized()
+        .handleAppLifecycleStateChanged(state);
 
 Future<void> _settle() async {
   for (var i = 0; i < 30; i++) {
@@ -175,6 +186,11 @@ void main() {
     service = _Service();
     fleet = _Fleet();
     admin = _Admin();
+  });
+
+  tearDown(() {
+    _phone(AppLifecycleState.inactive);
+    _phone(AppLifecycleState.resumed);
   });
 
   test('all checked and nothing waiting: all is well', () async {
@@ -285,9 +301,86 @@ void main() {
     alerts.rows = [alertRow(1, 'harsh_braking'), alertRow(2, 'harsh_braking')];
     await start(ownerSession());
     final result = actions().acknowledge(state().cards.single);
-    box.read(appForegroundProvider.notifier).state = false;
+    _phone(AppLifecycleState.inactive);
+    _phone(AppLifecycleState.hidden);
     expect(await result, DoneResult.saved);
     expect(alerts.acknowledged.single.toSet(), {1, 2});
+  });
+
+  test('a look at the phone notifications does not end the Undo time',
+      () async {
+    alerts.rows = [alertRow(1, 'harsh_braking')];
+    await start(ownerSession());
+    final card = state().cards.single;
+    final result = actions().acknowledge(card);
+    box.read(appForegroundProvider.notifier).state = false;
+    _phone(AppLifecycleState.inactive);
+    _phone(AppLifecycleState.resumed);
+    actions().undo(card);
+    expect(await result, DoneResult.undone);
+    expect(alerts.acknowledged, isEmpty);
+  });
+
+  test('what somebody else has closed meanwhile is done, not failed', () async {
+    alerts.rows = [alertRow(1, 'power_cut', severity: 'critical')];
+    await start(ownerSession());
+    final card = state().cards.single;
+    alerts
+      ..refuse = true
+      ..rows = [
+        alertRow(1, 'power_cut', severity: 'critical', status: 'resolved'),
+      ];
+    expect(await actions().resolve(card), isTrue);
+    expect(state().cards, isEmpty);
+  });
+
+  test('more than 200 alerts in a card are saved in groups', () async {
+    alerts.rows = [for (var i = 1; i <= 450; i++) alertRow(i, 'harsh_braking')];
+    await start(ownerSession());
+    final result = actions().acknowledge(state().cards.single);
+    _phone(AppLifecycleState.inactive);
+    _phone(AppLifecycleState.hidden);
+    expect(await result, DoneResult.saved);
+    expect(alerts.acknowledged.map((ids) => ids.length), [200, 200, 50]);
+  });
+
+  test('a slow answer elsewhere never holds back an SOS', () async {
+    service.gate = Completer<void>();
+    sos.rows = [sosCall(7)];
+    alerts.rows = [alertRow(1, 'harsh_braking', vehicle: 2)];
+    await start(ownerSession());
+    // First check: only the SOS, and nobody is told that this is all.
+    expect(state().loading, isTrue);
+    expect(state().cards.single.kind, InboxKind.sos);
+    service.gate!.complete();
+    await _settle();
+    expect(state().loading, isFalse);
+    expect(state().count, 2);
+
+    // Later: a new one shows while the service answer still hangs.
+    service.gate = Completer<void>();
+    sos.rows = [sosCall(7), sosCall(8, vehicle: 2)];
+    final done = actions().refresh();
+    await _settle();
+    expect(
+      state().cards.where((c) => c.kind == InboxKind.sos),
+      hasLength(2),
+    );
+    service.gate!.complete();
+    await done;
+  });
+
+  test('a refresh during a running check asks for service again', () async {
+    await start(ownerSession());
+    expect(service.calls, 1);
+    service.gate = Completer<void>();
+    final first = actions().refresh();
+    await _settle();
+    final second = actions().refresh();
+    service.gate!.complete();
+    service.gate = null;
+    await (first, second).wait;
+    expect(service.calls, 3);
   });
 
   group('platform admin', () {
@@ -305,6 +398,41 @@ void main() {
       await start(adminSession);
       final hub = await box.read(fleetHubProvider.future);
       expect(hub.locations, hasLength(430));
+    });
+
+    test('Guardian AI is asked for the chosen company only', () async {
+      await start(adminSession);
+      await box.read(platformCompanyFilterProvider.notifier).select(7);
+      await _settle();
+      expect(theft.companies, [7]);
+    });
+
+    test('a new company is not "well" before its vehicles are here', () async {
+      await start(adminSession);
+      final filter = box.read(platformCompanyFilterProvider.notifier);
+      await filter.select(1);
+      await _settle();
+      expect(state().allWell, isTrue);
+      admin.gate = Completer<void>();
+      await filter.select(2);
+      await _settle();
+      expect(state().loading, isTrue);
+      expect(state().allWell, isFalse);
+      admin.gate!.complete();
+      await _settle();
+      expect(state().allWell, isTrue);
+    });
+
+    test('a new company does not wait for the old one', () async {
+      await start(adminSession);
+      final filter = box.read(platformCompanyFilterProvider.notifier);
+      service.gate = Completer<void>();
+      await filter.select(1);
+      await _settle();
+      service.gate = null;
+      await filter.select(2);
+      await _settle();
+      expect(state().loading, isFalse);
     });
 
     test('a late answer of the old company is thrown away', () async {

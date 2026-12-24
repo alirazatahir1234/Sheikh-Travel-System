@@ -84,13 +84,8 @@ class _OwnerAlertsScreenState extends ConsumerState<OwnerAlertsScreen> {
     }
   }
 
-  /// Opens [route] and looks again afterwards: the thing may have been dealt
-  /// with there.
-  Future<void> _open(String route) async {
-    final inbox = ref.read(ownerInboxProvider.notifier);
-    await context.push(route);
-    await inbox.refresh();
-  }
+  /// The app frame checks the inbox again on the way back.
+  void _open(String route) => unawaited(context.push(route));
 
   Future<void> _finish(InboxCard card) async {
     // Taken now: the owner may have left this screen when the answer comes.
@@ -178,7 +173,8 @@ class _OwnerAlertsScreenState extends ConsumerState<OwnerAlertsScreen> {
     final inbox = ref.read(ownerInboxProvider.notifier);
     final cards = state.cards.where(_matches).toList();
     // Only when every part was checked.
-    final nothing = cards.isEmpty && !state.loading && state.failed.isEmpty;
+    final nothing =
+        cards.isEmpty && !state.loading && state.failed.isEmpty && !state.more;
     return [
       if (_filtered) _filterNotice(l10n, showAll: !nothing),
       if (state.failed.isNotEmpty)
@@ -196,7 +192,11 @@ class _OwnerAlertsScreenState extends ConsumerState<OwnerAlertsScreen> {
           onDone: inbox.canFinish(c) ? () => _finish(c) : null,
           busy: _busy.contains(c.key),
         ),
-      if (nothing) _empty(l10n, l10n.owNothingToDo),
+      if (nothing)
+        _empty(
+          l10n,
+          state.seesAlerts ? l10n.owNothingToDo : l10n.owNotAllChecked,
+        ),
       if (state.more) Text(l10n.owMoreAlerts, style: OwnerText.sub(context)),
       if (!state.loading && (_all || widget.type == null)) ..._engine(l10n),
     ];

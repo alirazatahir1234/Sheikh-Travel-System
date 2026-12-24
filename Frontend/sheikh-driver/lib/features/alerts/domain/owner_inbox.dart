@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../core/l10n/owner_time.dart';
 import '../../compliance/domain/compliance_models.dart';
 import '../../fleet/domain/fleet_models.dart';
@@ -74,6 +76,7 @@ class InboxCard {
     this.dueDate,
     this.ended = 0,
     this.endingSoon = 0,
+    this.events = const [],
   });
 
   /// Same thing, same key, across refreshes.
@@ -118,6 +121,9 @@ class InboxCard {
   /// [InboxKind.papers].
   final int ended;
   final int endingSoon;
+
+  /// The alerts behind a card with several, newest first.
+  final List<GpsAlertEvent> events;
 
   /// Set when the card is about one vehicle.
   int? get vehicleId => vehicleIds.length == 1 ? vehicleIds.first : null;
@@ -403,10 +409,9 @@ InboxCard _sosCard(
       ? null
       : alerts.reduce((a, b) => b.timestamp.isAfter(a.timestamp) ? b : a);
   final vehicleId = call?.vehicleId ?? alert?.vehicleId;
-  // The driver who pressed it, not whoever has the vehicle now.
-  final name = _text(call?.driverName) ??
-      _text(alert?.driverName) ??
-      _text(v?.driverName);
+  // Who pressed it, not whoever has the vehicle now. The server writes the
+  // driver down at that moment; none there means nobody had the vehicle.
+  final name = _text(call?.driverName) ?? _text(alert?.driverName);
   final times = [
     if (call != null) call.createdAt,
     if (alert != null) alert.timestamp,
@@ -443,14 +448,11 @@ InboxCard _sosCard(
 /// person who has the vehicle now about somebody else's alert is worse than
 /// no button.
 String? _phoneOf(String? driver, FleetVehicleLocation? v) {
-  if (v == null) return null;
-  final current = _text(v.driverName);
-  if (driver != null &&
-      current != null &&
-      driver.toLowerCase() != current.toLowerCase()) {
+  if (v == null ||
+      driver?.toLowerCase() != _text(v.driverName)?.toLowerCase()) {
     return null;
   }
-  return _text(v.driverPhone);
+  return driver == null ? null : _text(v.driverPhone);
 }
 
 InboxCard _alertCard(
@@ -482,11 +484,14 @@ InboxCard _alertCard(
         (v == null ? null : _plateOf(v)),
     company: _text(v?.companyName),
     driverId: newest.driverId,
-    driverName: driver ?? _text(v?.driverName),
+    driverName: driver,
     driverPhone: _phoneOf(driver, v),
     time: newest.timestamp,
     count: events.length,
     alertIds: [for (final e in events) e.id],
+    events: events.length == 1
+        ? const []
+        : ([...events]..sort((a, b) => b.timestamp.compareTo(a.timestamp))),
     speed: speed,
     limit: limit,
     zone: _text(newest.geofenceName),
@@ -500,7 +505,10 @@ InboxCard _alertCard(
 List<InboxCard> _noSignalCards(List<FleetVehicleLocation> fleet, DateTime now) {
   final silent = [
     for (final v in fleet)
-      if (v.hasGps && vehicleGroupOf(v, now: now) == VehicleGroup.noSignal) v,
+      if (v.hasGps &&
+          v.lastUpdated != null &&
+          vehicleGroupOf(v, now: now) == VehicleGroup.noSignal)
+        v,
   ];
   if (silent.length > _noSignalSeparate) {
     return [
@@ -535,14 +543,17 @@ List<InboxCard> _serviceCards(InboxRows rows, DateTime now) {
     for (final s in rows.services)
       if (s.dueDate != null && daysUntil(s.dueDate!, now: now) < 0) s,
   ];
-  if (rows.services.length >= _serviceListLimit &&
-      rows.overdueServices > late.length) {
+  // The list has the oldest dates first. Only when all of it is late can there
+  // be more, and the server's own count is of vehicles.
+  final vehicles = {for (final s in late) s.vehicleId};
+  if (late.length >= _serviceListLimit &&
+      rows.overdueServices > vehicles.length) {
     return [
       InboxCard(
         key: 'service',
         kind: InboxKind.service,
-        vehicleIds: {for (final s in late) s.vehicleId},
-        count: rows.overdueServices,
+        vehicleIds: vehicles,
+        count: math.max(rows.overdueServices, late.length),
       ),
     ];
   }

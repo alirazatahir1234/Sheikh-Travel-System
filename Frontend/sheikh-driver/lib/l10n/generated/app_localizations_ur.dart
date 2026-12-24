@@ -32,9 +32,6 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get owAllWell => 'سب ٹھیک ہے';
-
-  @override
   String owNeedsYou(int count, String label) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -93,17 +90,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get owNeverSent => 'کبھی سگنل نہیں آیا';
 
   @override
-  String owNoSignalSince(String time) {
-    return 'سگنل نہیں $time';
-  }
-
-  @override
   String get owJustNow => 'ابھی';
-
-  @override
-  String owLastSeenAt(String place) {
-    return 'آخری بار $place پر';
-  }
 
   @override
   String get owEngineOnStanding => 'انجن چالو، گاڑی کھڑی';
@@ -116,9 +103,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get owMap => 'نقشہ';
-
-  @override
-  String get owList => 'فہرست';
 
   @override
   String get owFindVehicle => 'گاڑی تلاش کریں';
@@ -194,11 +178,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get owDone => 'مکمل';
 
   @override
-  String owPressedSos(String name) {
-    return '$name نے ایس او ایس دبایا';
-  }
-
-  @override
   String get owSosButton => 'ایس او ایس کا بٹن دبا';
 
   @override
@@ -237,11 +216,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get owHardAcceleration => 'تیزی سے رفتار بڑھائی';
-
-  @override
-  String owLeftZone(String zone) {
-    return '$zone سے نکل گئی';
-  }
 
   @override
   String get owLeftZonePlain => 'زون سے نکل گئی';
@@ -325,9 +299,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get owOpenSecurity => 'سیکیورٹی کھولیں';
-
-  @override
-  String get owUndo => 'واپس';
 
   @override
   String get owMarkedDone => 'مکمل ہو گیا';
@@ -770,7 +741,7 @@ class AppLocalizationsUr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$title، $count بار',
+      other: '$title، $count بار',
       one: '$title',
     );
     return '$_temp0';
@@ -797,6 +768,53 @@ class AppLocalizationsUr extends AppLocalizations {
       one: 'انجن 1 بار چالو یا بند',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get owNeverReported => 'ٹریکر نہیں، یا ابھی تک کچھ نہیں بھیجا';
+
+  @override
+  String get owAllWell => 'ابھی آپ کے لیے کوئی کام نہیں';
+
+  @override
+  String get owTypeTrackerAlarm => 'ٹریکر کا الارم';
+
+  @override
+  String get owTypeFuel => 'شاید تیل نکالا گیا';
+
+  @override
+  String get owTypeEngineFault => 'انجن میں خرابی';
+
+  @override
+  String get owTypeIdling => 'انجن چالو، گاڑی دیر سے کھڑی';
+
+  @override
+  String get owTypeService => 'سروس کا وقت ہو گیا';
+
+  @override
+  String get owUndo => 'واپس لیں';
+
+  @override
+  String owNoSignalSince(String time) {
+    return '$time سے سگنل نہیں';
+  }
+
+  @override
+  String get owList => 'فہرست';
+
+  @override
+  String owLeftZone(String zone) {
+    return '$zone سے نکل گئی';
+  }
+
+  @override
+  String owPressedSos(String name) {
+    return '$name نے ایس او ایس دبایا';
+  }
+
+  @override
+  String owLastSeenAt(String place) {
+    return 'آخری بار $place پر';
   }
 
   @override

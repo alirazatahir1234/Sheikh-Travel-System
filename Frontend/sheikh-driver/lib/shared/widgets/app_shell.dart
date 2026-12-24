@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -69,20 +71,44 @@ class AppShell extends ConsumerWidget {
           : _ShellBottomBar(tabs: tabs, currentIndex: idx),
     );
     if (!(session?.isOwnerTracking ?? false)) return shell;
-    return _BackGoesHome(enabled: loc != '/dashboard', child: shell);
+    return _OwnerFrame(loc: loc, child: shell);
   }
 }
 
 /// Back on a bottom tab goes to Home first, and only from Home out of the app.
 /// The router asks this one only when the tab itself has nothing to close.
-class _BackGoesHome extends StatelessWidget {
-  const _BackGoesHome({required this.enabled, required this.child});
+///
+/// Also checks the to-do list again when the owner returns from a page where
+/// something on it can be dealt with.
+class _OwnerFrame extends ConsumerStatefulWidget {
+  const _OwnerFrame({required this.loc, required this.child});
 
-  final bool enabled;
+  final String loc;
   final Widget child;
 
   @override
+  ConsumerState<_OwnerFrame> createState() => _OwnerFrameState();
+}
+
+class _OwnerFrameState extends ConsumerState<_OwnerFrame> {
+  static final _settles = RegExp(
+    '^/(alerts/|documents|fleet/maintenance|fleet/vehicles/|guardian-ai'
+    '|notifications)',
+  );
+
+  @override
+  void didUpdateWidget(_OwnerFrame old) {
+    super.didUpdateWidget(old);
+    if (_settles.hasMatch(old.loc) && !_settles.hasMatch(widget.loc)) {
+      scheduleMicrotask(() {
+        if (mounted) ref.read(ownerInboxProvider.notifier).refresh().ignore();
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final enabled = widget.loc != '/dashboard';
     return PopScope(
       canPop: !enabled,
       onPopInvokedWithResult: (didPop, _) {
@@ -96,7 +122,7 @@ class _BackGoesHome extends StatelessWidget {
           const NavigationNotification(canHandlePop: true).dispatch(context);
           return true;
         },
-        child: child,
+        child: widget.child,
       ),
     );
   }

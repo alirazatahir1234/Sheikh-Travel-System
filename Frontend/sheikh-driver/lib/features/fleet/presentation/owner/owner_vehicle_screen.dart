@@ -23,6 +23,7 @@ import '../widgets/live_map_location.dart';
 import '../widgets/vehicle_comms_buttons.dart';
 import 'vehicle_facts.dart';
 import 'vehicle_mini_map.dart';
+import 'owner_fleet.dart';
 import 'vehicle_words.dart';
 
 typedef _Spot = ({double lat, double lng});
@@ -55,7 +56,7 @@ class OwnerVehicleScreen extends ConsumerWidget {
     final id = vehicleId;
     // Only this vehicle: the others change several times a second.
     final hub = ref.watch(
-      fleetHubProvider.select((s) {
+      ownerFleetProvider.select((s) {
         final hub = s.valueOrNull;
         return (
           row: hub?.locations.where((v) => v.vehicleId == id).firstOrNull,
@@ -305,7 +306,17 @@ class _Heading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(vehiclePlate(vehicle), style: OwnerText.title(context)),
+          child: vehicle.registrationNumber.trim().isEmpty
+              ? Text(vehiclePlate(vehicle), style: OwnerText.title(context))
+              // A plate stays in one piece.
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    vehiclePlate(vehicle),
+                    maxLines: 1,
+                    style: OwnerText.title(context),
+                  ),
+                ),
         ),
         if (about.isNotEmpty) Text(about, style: OwnerText.sub(context)),
         const SizedBox(height: 8),

@@ -32,14 +32,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get owAllWell => 'كل شيء على ما يرام';
-
-  @override
   String owNeedsYou(int count, String label) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$label أمور تحتاجك',
+      other: '$label أمرًا يحتاجك',
+      many: '$label أمرًا يحتاجك',
+      few: '$label أمور تحتاجك',
+      two: 'أمران يحتاجانك',
       one: 'أمر واحد يحتاجك',
     );
     return '$_temp0';
@@ -93,17 +93,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get owNeverSent => 'لم ترسل إشارة أبدًا';
 
   @override
-  String owNoSignalSince(String time) {
-    return 'لا إشارة منذ $time';
-  }
-
-  @override
   String get owJustNow => 'الآن';
-
-  @override
-  String owLastSeenAt(String place) {
-    return 'آخر ظهور في $place';
-  }
 
   @override
   String get owEngineOnStanding => 'المحرك يعمل، متوقفة';
@@ -116,9 +106,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get owMap => 'الخريطة';
-
-  @override
-  String get owList => 'القائمة';
 
   @override
   String get owFindVehicle => 'ابحث عن مركبة';
@@ -194,11 +181,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get owDone => 'تم';
 
   @override
-  String owPressedSos(String name) {
-    return '$name ضغط زر الطوارئ';
-  }
-
-  @override
   String get owSosButton => 'ضُغط زر الطوارئ';
 
   @override
@@ -224,6 +206,9 @@ class AppLocalizationsAr extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count مركبة بلا إشارة',
+      many: '$count مركبة بلا إشارة',
+      few: '$count مركبات بلا إشارة',
+      two: 'مركبتان بلا إشارة',
       one: 'مركبة واحدة بلا إشارة',
     );
     return '$_temp0';
@@ -237,11 +222,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get owHardAcceleration => 'تسارع قوي';
-
-  @override
-  String owLeftZone(String zone) {
-    return 'غادرت $zone';
-  }
 
   @override
   String get owLeftZonePlain => 'غادرت المنطقة';
@@ -263,7 +243,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count صيانات متأخرة',
+      other: '$count صيانة متأخرة',
+      many: '$count صيانة متأخرة',
+      few: '$count صيانات متأخرة',
+      two: 'صيانتان متأخرتان',
       one: 'صيانة واحدة متأخرة',
     );
     return '$_temp0';
@@ -274,7 +257,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count أوراق منتهية',
+      other: '$count ورقة منتهية',
+      many: '$count ورقة منتهية',
+      few: '$count أوراق منتهية',
+      two: 'ورقتان منتهيتان',
       one: 'ورقة واحدة منتهية',
     );
     return '$_temp0';
@@ -285,7 +271,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count أوراق تنتهي قريبًا',
+      other: '$count ورقة تنتهي قريبًا',
+      many: '$count ورقة تنتهي قريبًا',
+      few: '$count أوراق تنتهي قريبًا',
+      two: 'ورقتان تنتهيان قريبًا',
       one: 'ورقة واحدة تنتهي قريبًا',
     );
     return '$_temp0';
@@ -325,9 +314,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get owOpenSecurity => 'فتح الأمان';
-
-  @override
-  String get owUndo => 'تراجع';
 
   @override
   String get owMarkedDone => 'تم وضع علامة منجز';
@@ -658,7 +644,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'قبل $count ثانية',
+      other: 'قبل $count ثانية',
+      many: 'قبل $count ثانية',
+      few: 'قبل $count ثوانٍ',
+      two: 'قبل ثانيتين',
       one: 'قبل ثانية',
     );
     return '$_temp0';
@@ -666,7 +655,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String owMinutesAgo(int count) {
-    return 'قبل $count دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'قبل $count دقيقة',
+      many: 'قبل $count دقيقة',
+      few: 'قبل $count دقائق',
+      two: 'قبل دقيقتين',
+      one: 'قبل دقيقة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -674,7 +672,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'قبل $count ساعة',
+      other: 'قبل $count ساعة',
+      many: 'قبل $count ساعة',
+      few: 'قبل $count ساعات',
+      two: 'قبل ساعتين',
       one: 'قبل ساعة',
     );
     return '$_temp0';
@@ -685,7 +686,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'قبل $count يومًا',
+      other: 'قبل $count يومًا',
+      many: 'قبل $count يومًا',
+      few: 'قبل $count أيام',
+      two: 'قبل يومين',
       one: 'قبل يوم',
     );
     return '$_temp0';
@@ -693,7 +697,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String owSpanMinutes(int count) {
-    return '$count دقيقة';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      many: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتين',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -701,7 +714,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count ساعة',
+      other: '$count ساعة',
+      many: '$count ساعة',
+      few: '$count ساعات',
+      two: 'ساعتين',
       one: 'ساعة واحدة',
     );
     return '$_temp0';
@@ -712,7 +728,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count يومًا',
+      other: '$count يومًا',
+      many: '$count يومًا',
+      few: '$count أيام',
+      two: 'يومين',
       one: 'يوم واحد',
     );
     return '$_temp0';
@@ -738,7 +757,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'خلال $count يومًا',
+      other: 'خلال $count يومًا',
+      many: 'خلال $count يومًا',
+      few: 'خلال $count أيام',
+      two: 'خلال يومين',
       one: 'خلال يوم',
     );
     return '$_temp0';
@@ -749,7 +771,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'متأخرة $count يومًا',
+      other: 'متأخرة $count يومًا',
+      many: 'متأخرة $count يومًا',
+      few: 'متأخرة $count أيام',
+      two: 'متأخرة يومين',
       one: 'متأخرة يومًا',
     );
     return '$_temp0';
@@ -770,7 +795,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$title، $count مرات',
+      other: '$title، $count مرة',
+      many: '$title، $count مرة',
+      few: '$title، $count مرات',
+      two: '$title، مرتين',
       one: '$title',
     );
     return '$_temp0';
@@ -781,7 +809,9 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$name ينتهي خلال $count يومًا',
+      other: '$name ينتهي خلال $count يومًا',
+      few: '$name ينتهي خلال $count أيام',
+      two: '$name ينتهي خلال يومين',
       one: '$name ينتهي خلال يوم',
       zero: '$name ينتهي اليوم',
     );
@@ -793,10 +823,60 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'المحرك عمل وتوقف $count مرات',
+      other: 'المحرك عمل وتوقف $count مرة',
+      many: 'المحرك عمل وتوقف $count مرة',
+      few: 'المحرك عمل وتوقف $count مرات',
+      two: 'المحرك عمل وتوقف مرتين',
       one: 'المحرك عمل أو توقف مرة',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get owNeverReported => 'بدون جهاز تتبع، أو لم يرسل شيئًا بعد';
+
+  @override
+  String get owAllWell => 'لا شيء يحتاج إليك الآن';
+
+  @override
+  String get owTypeTrackerAlarm => 'إنذار من جهاز التتبع';
+
+  @override
+  String get owTypeFuel => 'ربما سُحب وقود';
+
+  @override
+  String get owTypeEngineFault => 'عطل في المحرك';
+
+  @override
+  String get owTypeIdling => 'المحرك يعمل والمركبة واقفة طويلًا';
+
+  @override
+  String get owTypeService => 'حان موعد الصيانة';
+
+  @override
+  String get owUndo => 'تراجع';
+
+  @override
+  String owNoSignalSince(String time) {
+    return 'لا إشارة منذ $time';
+  }
+
+  @override
+  String get owList => 'قائمة المركبات';
+
+  @override
+  String owLeftZone(String zone) {
+    return 'غادرت $zone';
+  }
+
+  @override
+  String owPressedSos(String name) {
+    return '$name ضغط زر الطوارئ';
+  }
+
+  @override
+  String owLastSeenAt(String place) {
+    return 'آخر ظهور في $place';
   }
 
   @override
@@ -1057,7 +1137,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String company3(Object p0) {
-    return 'Company #$p0';
+    return 'الشركة رقم $p0';
   }
 
   @override
@@ -2451,7 +2531,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profile => 'Profile';
 
   @override
-  String get drivers => 'Drivers';
+  String get drivers => 'السائقون';
 
   @override
   String get bookings => 'Bookings';
@@ -2463,7 +2543,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fuel => 'Fuel';
 
   @override
-  String get alerts => 'Alerts';
+  String get alerts => 'التنبيهات';
 
   @override
   String get finance => 'Finance';

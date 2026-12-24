@@ -106,6 +106,9 @@ class _OwnerDriversScreenState extends ConsumerState<OwnerDriversScreen> {
       children: [
         OwnerTitleRow(
           title: l10n.drivers,
+          onBack: (ModalRoute.canPopOf(context) ?? false)
+              ? () => context.pop()
+              : null,
           actions: [
             if (hasList)
               OwnerRoundButton(

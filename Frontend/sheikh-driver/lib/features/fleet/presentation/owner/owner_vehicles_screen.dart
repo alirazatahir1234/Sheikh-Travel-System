@@ -15,6 +15,7 @@ import '../fleet_hub_notifier.dart';
 import '../fleet_hub_screen.dart' show showCompanyFilterSheet;
 import '../fleet_vehicle_filters.dart';
 import '../platform_company_filter.dart';
+import 'owner_fleet.dart';
 import 'vehicle_words.dart';
 
 /// Where the vehicles stand: nothing loaded yet, could not load, the company
@@ -59,11 +60,15 @@ class VehicleLines extends StatelessWidget {
     required this.vehicle,
     required this.words,
     required this.withCompany,
+    this.placeLines,
   });
 
   final FleetVehicleLocation vehicle;
   final VehicleWords words;
   final bool withCompany;
+
+  /// Most lines for the address; null shows all of it.
+  final int? placeLines;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +97,12 @@ class VehicleLines extends StatelessWidget {
           style: OwnerText.sub(context),
         ),
         if (words.place.isNotEmpty)
-          Text(words.place, style: OwnerText.sub(context)),
+          Text(
+            words.place,
+            maxLines: placeLines,
+            overflow: placeLines == null ? null : TextOverflow.ellipsis,
+            style: OwnerText.sub(context),
+          ),
       ],
     );
   }
@@ -137,7 +147,10 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
 
   void _openMap() => unawaited(context.push('/fleet/map'));
 
-  Future<void> _openFilters({required bool assignments}) async {
+  Future<void> _openFilters({
+    required bool assignments,
+    required bool alerts,
+  }) async {
     final goAssignments = await showOwnerSheet<bool>(
       context,
       title: context.l10n.owFilters,
@@ -145,6 +158,7 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
         initial: _filters,
         onChanged: (f) => setState(() => _filters = f),
         assignments: assignments,
+        alerts: alerts,
       ),
     );
     if (goAssignments == true && mounted) {
@@ -155,11 +169,23 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final async = ref.watch(fleetHubProvider);
+    final async = ref.watch(ownerFleetProvider);
     ref.watch(fleetClockProvider); // "5 min ago" moves on without new data
     final session = ref.watch(fleetSessionProvider);
     final platform = session?.canCrossTenantVehicles ?? false;
     final allCompanies = watchAllCompanies(ref);
+
+    // From the to-do list, like everything else that says "alert" here; the
+    // last tracker message alone knows nothing of an open power cut.
+    final onList = _filters.alerts == FleetAlertFilter.all || allCompanies
+        ? null
+        : ref.watch(carsOnListProvider(false));
+    final rest = _filters.copyWith(alerts: FleetAlertFilter.all);
+    bool fits(FleetVehicleLocation v) =>
+        rest.matches(v) &&
+        (onList == null ||
+            onList.contains(v.vehicleId) ==
+                (_filters.alerts == FleetAlertFilter.withAlerts));
 
     final now = DateTime.now();
     final load = vehiclesLoadOf(async);
@@ -169,7 +195,7 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
     final shown = [
       for (final v in all)
         if ((_group == null || vehicleGroupOf(v, now: now) == _group) &&
-            _filters.matches(v) &&
+            fits(v) &&
             matchesFleetSearch(v, _search))
           v,
     ]..sort((a, b) => compareForOwner(a, b, now: now));
@@ -178,10 +204,22 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
     final gap = OwnerPage.gap(context);
     final pad = OwnerPage.ownerPadding(context);
 
+    // Opened from an alert or a search, there is a page to return to.
+    final onBack =
+        (ModalRoute.canPopOf(context) ?? false) ? () => context.pop() : null;
+    // The vehicles that went silent first; the ones that never sent anything
+    // are nobody's alert and get their own heading.
+    final silent = _group == VehicleGroup.noSignal
+        ? shown.indexWhere(
+            (v) => neverReported(v) && v.status != FleetTrackStatus.sos,
+          )
+        : -1;
+
     final head = [
       if (!tight)
         OwnerTitleRow(
           title: l10n.owVehicles,
+          onBack: onBack,
           actions: [
             OwnerButton(
               label: l10n.owMap,
@@ -195,6 +233,12 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
       Row(
         spacing: 8,
         children: [
+          if (tight && onBack != null)
+            OwnerRoundButton(
+              icon: Icons.arrow_back_rounded,
+              label: l10n.owBack,
+              onPressed: onBack,
+            ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) => OwnerSearchField(
@@ -210,6 +254,7 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
             badge: !_filters.isDefault,
             onPressed: () => _openFilters(
               assignments: session?.canSeeFleetAssignments ?? false,
+              alerts: !allCompanies,
             ),
           ),
           if (tight)
@@ -294,12 +339,29 @@ class _OwnerVehiclesScreenState extends ConsumerState<OwnerVehiclesScreen> {
               : SliverList.separated(
                   itemCount: shown.length,
                   separatorBuilder: (_, __) => SizedBox(height: gap),
-                  itemBuilder: (context, i) => _VehicleCard(
-                    key: ValueKey(shown[i].vehicleId),
-                    vehicle: shown[i],
-                    now: now,
-                    withCompany: allCompanies,
-                  ),
+                  itemBuilder: (context, i) {
+                    final card = _VehicleCard(
+                      key: ValueKey(shown[i].vehicleId),
+                      vehicle: shown[i],
+                      now: now,
+                      withCompany: allCompanies,
+                    );
+                    if (i != silent) return card;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: gap,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.owNeverReported,
+                            style: OwnerText.head(context),
+                          ),
+                        ),
+                        card,
+                      ],
+                    );
+                  },
                 ),
         ),
       ],
@@ -417,6 +479,7 @@ class _FilterSheet extends StatefulWidget {
     required this.initial,
     required this.onChanged,
     required this.assignments,
+    required this.alerts,
   });
 
   final FleetVehicleFilters initial;
@@ -426,6 +489,9 @@ class _FilterSheet extends StatefulWidget {
 
   /// Show the way to "Who drives what".
   final bool assignments;
+
+  /// False without a to-do list to ask: all companies together.
+  final bool alerts;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -480,12 +546,13 @@ class _FilterSheetState extends State<_FilterSheet> {
           _now.driver,
           (v) => _set(_now.copyWith(driver: v)),
         ),
-        _part(
-          l.owAlerts,
-          _alertNames(l),
-          _now.alerts,
-          (v) => _set(_now.copyWith(alerts: v)),
-        ),
+        if (widget.alerts)
+          _part(
+            l.owAlerts,
+            _alertNames(l),
+            _now.alerts,
+            (v) => _set(_now.copyWith(alerts: v)),
+          ),
         _part(
           l.owTrackerSignal,
           _signalNames(l),

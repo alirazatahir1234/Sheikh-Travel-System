@@ -33,9 +33,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get owAllWell => 'All is well';
-
-  @override
   String owNeedsYou(int count, String label) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -94,17 +91,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get owNeverSent => 'Never sent a signal';
 
   @override
-  String owNoSignalSince(String time) {
-    return 'No signal $time';
-  }
-
-  @override
   String get owJustNow => 'just now';
-
-  @override
-  String owLastSeenAt(String place) {
-    return 'Last seen at $place';
-  }
 
   @override
   String get owEngineOnStanding => 'Engine on, standing';
@@ -117,9 +104,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get owMap => 'Map';
-
-  @override
-  String get owList => 'List';
 
   @override
   String get owFindVehicle => 'Find a vehicle';
@@ -195,11 +179,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get owDone => 'Done';
 
   @override
-  String owPressedSos(String name) {
-    return '$name pressed SOS';
-  }
-
-  @override
   String get owSosButton => 'SOS button pressed';
 
   @override
@@ -238,11 +217,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get owHardAcceleration => 'Hard acceleration';
-
-  @override
-  String owLeftZone(String zone) {
-    return 'Left $zone';
-  }
 
   @override
   String get owLeftZonePlain => 'Left its zone';
@@ -326,9 +300,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get owOpenSecurity => 'Open security';
-
-  @override
-  String get owUndo => 'Undo';
 
   @override
   String get owMarkedDone => 'Marked as done';
@@ -799,6 +770,53 @@ class AppLocalizationsEn extends AppLocalizations {
       one: 'Engine on or off, 1 time',
     );
     return '$_temp0';
+  }
+
+  @override
+  String get owNeverReported => 'No tracker, or nothing sent yet';
+
+  @override
+  String get owAllWell => 'Nothing needs you now';
+
+  @override
+  String get owTypeTrackerAlarm => 'Tracker alarm';
+
+  @override
+  String get owTypeFuel => 'Fuel may have been taken';
+
+  @override
+  String get owTypeEngineFault => 'Engine fault';
+
+  @override
+  String get owTypeIdling => 'Engine on, standing too long';
+
+  @override
+  String get owTypeService => 'Service is due';
+
+  @override
+  String get owUndo => 'Undo';
+
+  @override
+  String owNoSignalSince(String time) {
+    return 'No signal $time';
+  }
+
+  @override
+  String get owList => 'List';
+
+  @override
+  String owLeftZone(String zone) {
+    return 'Left $zone';
+  }
+
+  @override
+  String owPressedSos(String name) {
+    return '$name pressed SOS';
+  }
+
+  @override
+  String owLastSeenAt(String place) {
+    return 'Last seen at $place';
   }
 
   @override

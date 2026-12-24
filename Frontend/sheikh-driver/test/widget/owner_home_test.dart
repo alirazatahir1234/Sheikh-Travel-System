@@ -214,23 +214,41 @@ void main() {
     await expectFits(tester);
   });
 
-  testWidgets('first load: grey bar, no number, not "All is well"',
+  testWidgets('first load: grey bar, no number, not "Nothing needs you now"',
       (tester) async {
     await _Home(
-      // Cards are already there from the vehicles; the number is not ready.
-      inbox: OwnerInboxState(loading: true, cards: _cards),
+      inbox: const OwnerInboxState(loading: true),
       hub: () => _LoadingHub(),
     ).pump(tester);
     expect(find.byType(SgSkeleton), findsNWidgets(2));
     expect(find.textContaining('need'), findsNothing);
-    expect(find.text('All is well'), findsNothing);
+    expect(find.text('Nothing needs you now'), findsNothing);
     expect(find.text('0'), findsNothing);
     expect(find.text('Moving'), findsNothing);
   });
 
-  testWidgets('nothing waiting: All is well', (tester) async {
+  testWidgets('an SOS is shown while the rest is still being checked',
+      (tester) async {
+    await _Home(
+      inbox: const OwnerInboxState(
+        loading: true,
+        cards: [
+          InboxCard(
+            key: 'sos:1',
+            kind: InboxKind.sos,
+            vehicleIds: {1},
+            driverName: 'Test Driver',
+          ),
+        ],
+      ),
+    ).pump(tester);
+    expect(find.text('Test Driver pressed SOS'), findsOneWidget);
+    expect(find.text('Nothing needs you now'), findsNothing);
+  });
+
+  testWidgets('nothing waiting: Nothing needs you now', (tester) async {
     await _Home().pump(tester);
-    expect(find.text('All is well'), findsOneWidget);
+    expect(find.text('Nothing needs you now'), findsOneWidget);
     expect(find.textContaining('See all'), findsNothing);
   });
 
@@ -277,12 +295,13 @@ void main() {
     expect(find.text('See all 1000+'), findsOneWidget);
   });
 
-  testWidgets('a failed check never reads as All is well', (tester) async {
+  testWidgets('a failed check never reads as Nothing needs you now',
+      (tester) async {
     final home = _Home(
       inbox: const OwnerInboxState(failed: {InboxSource.service}),
     );
     await home.pump(tester);
-    expect(find.text('All is well'), findsNothing);
+    expect(find.text('Nothing needs you now'), findsNothing);
     expect(find.text('Could not check everything'), findsOneWidget);
     expect(find.text('Could not check: service'), findsOneWidget);
 
@@ -502,7 +521,7 @@ void main() {
       inbox: const OwnerInboxState(needsCompany: true),
     ).pump(tester);
     expect(find.text('All companies'), findsOneWidget);
-    expect(find.text('All is well'), findsNothing);
+    expect(find.text('Nothing needs you now'), findsNothing);
     // Counts and map are for all companies together.
     expect(find.text('Moving'), findsOneWidget);
 

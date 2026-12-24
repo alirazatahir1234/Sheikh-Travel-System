@@ -141,6 +141,9 @@ class FakeAlertsApi extends GpsAlertsApi {
 
   List<GpsAlertEvent> rows;
   bool fail = false;
+
+  /// Only the closing of alerts is refused.
+  bool refuse = false;
   int calls = 0;
   final acknowledged = <List<int>>[];
   final resolved = <int>[];
@@ -187,7 +190,7 @@ class FakeAlertsApi extends GpsAlertsApi {
 
   @override
   Future<void> resolve(int id, {String? notes}) async {
-    if (fail) throw DioException(requestOptions: RequestOptions());
+    if (fail || refuse) throw DioException(requestOptions: RequestOptions());
     resolved.add(id);
   }
 }

@@ -518,6 +518,7 @@ class FleetVehicleLocation {
     int? gsmSignal,
     String? address,
     String? alarmType,
+    bool clearAlarm = false,
     bool? isGpsValid,
     String? gpsQualityCode,
   }) {
@@ -538,7 +539,7 @@ class FleetVehicleLocation {
       batteryLevel: batteryLevel ?? this.batteryLevel,
       gsmSignal: gsmSignal ?? this.gsmSignal,
       address: address ?? this.address,
-      alarmType: alarmType ?? this.alarmType,
+      alarmType: clearAlarm ? alarmType : (alarmType ?? this.alarmType),
       vehicleType: vehicleType,
       serviceAlert: serviceAlert,
       isGpsValid: isGpsValid ?? this.isGpsValid,

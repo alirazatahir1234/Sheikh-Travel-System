@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
@@ -76,6 +77,7 @@ final ownerInboxProvider =
 /// while it is in front.
 class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
   static const _tick = Duration(seconds: 25);
+  static const _messageGap = Duration(seconds: 10);
   static const undoTime = Duration(seconds: 5);
 
   /// Saved a moment later than Undo goes away: the bar needs time to slide in
@@ -91,6 +93,16 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
   static const _pageSize = 200;
   static const _maxPages = 5;
 
+  /// Vehicles come by live messages, which carry no driver. A full load every
+  /// twelfth tick (5 min) keeps the names, and whom "Call" rings, right.
+  static const _fleetTicks = 12;
+
+  /// After this long away the old list is not a check any more.
+  static const _staleAfter = Duration(minutes: 2);
+
+  /// The server saves at most this many alerts per call.
+  static const _saveLimit = 200;
+
   /// Account and company the loaded rows belong to. An answer that arrives
   /// under another key is thrown away.
   String? _key;
@@ -98,8 +110,16 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
   int _ticks = 0;
   DateTime? _slowAt;
   bool _busy = false;
-  bool _again = false;
-  Completer<void>? _running;
+  int _runs = 0;
+
+  /// The round that comes next, when somebody waits for one, and what it
+  /// must check.
+  Completer<void>? _next;
+  bool _medium = false;
+  bool _slow = false;
+
+  DateTime? _messageAt;
+  Timer? _messageWait;
 
   // Last good rows of each part.
   List<SosEvent> _sos = const [];
@@ -113,7 +133,14 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
   /// Calls that failed last time, by name, with the part they belong to.
   final Map<String, InboxSource> _failed = {};
   bool _checked = false;
+  DateTime? _checkedAt;
+
+  /// Back after a long time and not checked again yet.
+  bool _stale = false;
+
+  /// The vehicles have answered, well or badly.
   bool _fleetReady = false;
+  Completer<void>? _fleetWait;
 
   /// Closed here: hidden at once and kept hidden, so an answer that was
   /// already on its way cannot bring the card back.
@@ -130,6 +157,7 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
     final session = _session;
     ref.onDispose(() {
       _key = null;
+      _endRun();
       _dropPending();
     });
     _clear();
@@ -151,10 +179,21 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
       });
     }
     ref.listen<bool>(appForegroundProvider, (prev, next) {
-      if (next && prev == false) unawaited(_load(medium: true));
-      // Leaving the app ends the Undo time: save now, or the tap is lost.
-      if (!next) _pending.values.toList().forEach((p) => p.commit());
+      if (!next || prev != false) return;
+      final at = _checkedAt;
+      if (at != null && DateTime.now().difference(at) > _staleAfter) {
+        _stale = true;
+        state = _snapshot();
+      }
+      unawaited(_load(medium: true));
     });
+    // Leaving the app ends the Undo time: save now, or the tap is lost. Only
+    // when the app is really gone: a look at the phone's notifications leaves
+    // the Undo bar on screen, and it must still work.
+    final life = AppLifecycleListener(
+      onHide: () => _pending.values.toList().forEach((p) => p.commit()),
+    );
+    ref.onDispose(life.dispose);
     if (_can(FleetPermissions.gpsView)) {
       ref.listen<AsyncValue<FleetHubState>>(
         fleetHubProvider,
@@ -162,6 +201,7 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
           final hub = next.valueOrNull;
           if (hub == null) {
             if (next.hasError) _failed['fleet'] = InboxSource.vehicles;
+            _fleetReady = next.hasError;
           } else {
             _fleet = hub.locations;
             _fleetReady = !hub.isRefreshing || hub.locations.isNotEmpty;
@@ -171,21 +211,30 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
               _failed.remove('fleet');
             }
           }
+          if (_fleetReady) {
+            _fleetWait?.complete();
+            _fleetWait = null;
+          }
           if (_checked) state = _snapshot();
         },
         fireImmediately: true,
       );
     }
     final messages = NotificationsRealtimeService.instance.updates
-        .listen((_) => unawaited(_load(medium: true)));
+        .listen((_) => _onMessage());
     final timer = Timer.periodic(_tick, (_) {
       if (!ref.read(appForegroundProvider)) return;
       _ticks++;
       unawaited(_load(medium: _ticks % _mediumTicks == 0));
+      if (_ticks % _fleetTicks == 0 && _can(FleetPermissions.gpsView)) {
+        unawaited(ref.read(fleetHubProvider.notifier).refreshQuiet());
+      }
     });
     ref.onDispose(() {
       unawaited(messages.cancel());
       timer.cancel();
+      _messageWait?.cancel();
+      _messageWait = null;
     });
     // Not during build: the first state must exist before a load writes one.
     scheduleMicrotask(() {
@@ -213,8 +262,12 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
     _fleet = const [];
     _failed.clear();
     _checked = false;
+    _checkedAt = null;
+    _stale = false;
     _fleetReady = false;
     _slowAt = null;
+    _medium = _slow = false;
+    _endRun();
   }
 
   OwnerInboxState _snapshot() {
@@ -238,8 +291,15 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
       ),
     );
     return OwnerInboxState(
-      cards: cards,
-      loading: !_checked,
+      // The number should not climb while the first answers come in. An SOS
+      // waits for nothing.
+      cards: _checked
+          ? cards
+          : [
+              for (final c in cards)
+                if (c.kind == InboxKind.sos) c,
+            ],
+      loading: !_checked || _stale,
       failed: _failed.values.toSet(),
       more: _fullLists.isNotEmpty,
       seesAlerts: _can(FleetPermissions.gpsAlertView),
@@ -249,28 +309,63 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
   /// Checks everything again, service and papers included.
   Future<void> refresh() => _load(medium: true, slow: true);
 
-  Future<void> _load({bool medium = false, bool slow = false}) async {
-    if (_key == null || _needsCompany) return;
-    if (_busy) {
-      // One more full round after this one, instead of loads side by side.
-      _again = true;
-      return _running?.future;
-    }
+  /// Completes with the first round that starts from now on.
+  Future<void> _load({bool medium = false, bool slow = false}) {
+    if (_key == null || _needsCompany) return Future.value();
+    _medium |= medium;
+    _slow |= slow;
+    final next = _next ??= Completer<void>();
+    if (!_busy) unawaited(_run());
+    return next.future;
+  }
+
+  /// One round at a time; what is asked meanwhile waits for the next one.
+  Future<void> _run() async {
+    final run = ++_runs;
     _busy = true;
-    final running = _running = Completer<void>();
     try {
-      var all = medium;
-      var slowToo = slow;
-      do {
-        _again = false;
-        await _loadOnce(medium: all, slow: slowToo);
-        all = true;
-        slowToo = _slowAt == null;
-      } while (_again && _key != null && !_needsCompany);
+      while (run == _runs && _next != null && _key != null && !_needsCompany) {
+        final (done, medium, slow) = (_next!, _medium, _slow);
+        _next = null;
+        _medium = _slow = false;
+        try {
+          await _loadOnce(medium: medium, slow: slow);
+        } finally {
+          done.complete();
+        }
+      }
     } finally {
-      _busy = false;
-      running.complete();
+      if (run == _runs) _endRun();
     }
+  }
+
+  /// Nobody waits any longer: not for the round, not for the vehicles. After
+  /// a company switch the new round does not wait for the old one either.
+  void _endRun() {
+    _runs++;
+    _busy = false;
+    _next?.complete();
+    _next = null;
+    _fleetWait?.complete();
+    _fleetWait = null;
+  }
+
+  /// A busy fleet sends messages all the time. The first is checked at once;
+  /// the ones right after it share the next check.
+  void _onMessage() {
+    if (_messageWait != null || !ref.read(appForegroundProvider)) return;
+    final since = _messageAt == null
+        ? _messageGap
+        : DateTime.now().difference(_messageAt!);
+    void check() {
+      _messageWait = null;
+      _messageAt = DateTime.now();
+      unawaited(_load(medium: true));
+    }
+
+    since >= _messageGap
+        ? check()
+        : _messageWait = Timer(_messageGap - since, check);
   }
 
   Future<void> _loadOnce({required bool medium, required bool slow}) async {
@@ -294,6 +389,8 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
         if (_key != key) return;
         save(value);
         _failed.remove(name);
+        // Not only at the end: one slow answer must not hold back an SOS.
+        if (_checked || source == InboxSource.sos) state = _snapshot();
       } catch (e) {
         if (_key != key) return;
         // Not part of this company's plan. SOS and alerts are never left out
@@ -317,13 +414,21 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
         });
 
     final canAlerts = _can(FleetPermissions.gpsAlertView);
+    final company = (_session?.canCrossTenantVehicles ?? false)
+        ? ref.read(platformCompanyFilterProvider)
+        : null;
     await Future.wait([
       if (canAlerts) ...[
         part(
           'calls',
           InboxSource.sos,
           () => ref.read(sosDispatchApiProvider).events(open: true),
-          (List<SosEvent> v) => _sos = v,
+          (List<SosEvent> v) {
+            _sos = v;
+            v.length >= SosDispatchApi.limit
+                ? _fullLists.add('calls')
+                : _fullLists.remove('calls');
+          },
         ),
         // No status and no "unacknowledged only" on the serious ones: an SOS
         // somebody has only acknowledged is still open. See [buildInbox].
@@ -388,7 +493,7 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
         part(
           'theft',
           InboxSource.security,
-          () => ref.read(theftAlertsApiProvider).active(),
+          () => ref.read(theftAlertsApiProvider).active(company: company),
           (List<TheftAlert> v) => _thefts = v,
         ),
       if (slowDue && _can(FleetPermissions.maintenanceView))
@@ -413,19 +518,15 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
       _slowAt = null;
     }
     _checked = true;
+    _checkedAt = DateTime.now();
+    _stale = false;
     state = _snapshot();
   }
 
   /// The first answer waits for the vehicles too, or the number would start
   /// low and jump.
-  Future<void> _firstFleet() async {
-    if (_fleetReady) return;
-    try {
-      await ref.read(fleetHubProvider.future);
-    } catch (_) {
-      // Reported through the fleetHubProvider listener.
-    }
-  }
+  Future<void> _firstFleet() =>
+      _fleetReady ? Future.value() : (_fleetWait ??= Completer<void>()).future;
 
   /// All pages of a list, up to [_maxPages]; true when there are more.
   static Future<(List<GpsAlertEvent>, bool)> _allPages(
@@ -451,40 +552,56 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
         InboxDone.none => false,
       };
 
-  /// Resolves every open row of [card]. False when any of them failed; those
-  /// stay on the list.
+  /// Resolves every open row of [card]. False when any of them is still open
+  /// afterwards; those stay on the list.
   Future<bool> resolve(InboxCard card) async {
     final key = _key;
     if (key == null || !canFinish(card)) return false;
-    var ok = true;
-    Future<void> each(int id, Set<int> closed, Future<void> Function() call) =>
-        call().then((_) {
-          closed.add(id);
-        }).catchError((Object _) {
-          ok = false;
-        });
+    final openSos = <int>{};
+    final openAlerts = <int>{};
+    Future<void> each(
+      int id,
+      Set<int> closed,
+      Set<int> refused,
+      Future<void> Function() call,
+    ) =>
+        call().then<void>(
+          (_) => closed.add(id),
+          onError: (Object _) => refused.add(id),
+        );
     await Future.wait([
       for (final id in card.sosIds)
         each(
           id,
           _closedSos,
+          openSos,
           () => ref.read(sosDispatchApiProvider).resolve(id),
         ),
       for (final id in card.alertIds)
         each(
           id,
           _closedAlerts,
+          openAlerts,
           () => ref.read(gpsAlertsApiProvider).resolve(id),
         ),
     ]);
+    final ok = openSos.isEmpty && openAlerts.isEmpty;
     if (_key != key) return ok;
     ref
       ..invalidate(sosEventsProvider)
       ..invalidate(trackerSosProvider)
       ..invalidate(ownerDoneProvider);
     state = _snapshot();
-    unawaited(_load(medium: true));
-    return ok;
+    final again = _load(medium: true);
+    if (ok) return true;
+    // The server refuses what somebody else has closed a moment ago. That is
+    // done, not failed: only what is still open counts.
+    await again;
+    return _key == key &&
+        !_sos.any((e) => e.isOpen && openSos.contains(e.id)) &&
+        !_alerts.values
+            .expand((list) => list)
+            .any((e) => e.isOpen && openAlerts.contains(e.id));
   }
 
   /// Hides [card] now and saves it when [undoTime] is over. Completes when saved,
@@ -519,7 +636,12 @@ class OwnerInboxNotifier extends AutoDisposeNotifier<OwnerInboxState> {
     final key = _key;
     var result = DoneResult.saved;
     try {
-      await ref.read(gpsAlertsApiProvider).bulkAcknowledge(card.alertIds);
+      final ids = card.alertIds;
+      for (var i = 0; i < ids.length; i += _saveLimit) {
+        await ref
+            .read(gpsAlertsApiProvider)
+            .bulkAcknowledge(ids.skip(i).take(_saveLimit).toList());
+      }
     } catch (_) {
       result = DoneResult.failed;
     }

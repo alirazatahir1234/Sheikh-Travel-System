@@ -444,7 +444,7 @@ void main() {
       });
     }
 
-    testWidgets('checks again after coming back', (tester) async {
+    testWidgets('comes back to the list', (tester) async {
       final inbox = FakeInbox(_state([_papers]));
       final router = GoRouter(
         routes: [
@@ -472,11 +472,30 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_button('See papers'));
       await tester.pumpAndSettle();
-      expect(inbox.refreshes, 0);
       await tester.tap(find.text('BACK'));
       await tester.pumpAndSettle();
-      expect(inbox.refreshes, 1);
       expect(find.text('Alerts'), findsOneWidget);
+    });
+
+    testWidgets('a card with several alerts asks which one', (tester) async {
+      final rows = [
+        alertRow(12, 'speed_exceeded', speed: 128, at: _ago(5)),
+        alertRow(11, 'speed_exceeded', speed: 117, at: _ago(50)),
+      ];
+      final card = buildInbox(InboxRows(alerts: rows)).single;
+      final opened = await pumpPhone(
+        tester,
+        const OwnerAlertsScreen(),
+        phone: phoneCases[1],
+        overrides: _overrides(inbox: FakeInbox(_state([card]))),
+      );
+      await tester.tap(find.textContaining('Too fast'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OwnerRow), findsNWidgets(4)); // two links below
+      expect(layoutProblems(tester), isEmpty);
+      await tester.tap(find.textContaining('117'));
+      await tester.pumpAndSettle();
+      expect(opened, ['/alerts/11']);
     });
 
     testWidgets('SOS: red Call button rings the driver', (tester) async {
@@ -821,7 +840,7 @@ void main() {
       );
       expect(find.text('Showing only some alerts'), findsOneWidget);
       expect(find.text('Nothing to do'), findsOneWidget);
-      expect(find.text('All is well'), findsNothing);
+      expect(find.text('Nothing needs you now'), findsNothing);
       await tester.tap(find.text('Show all'));
       await tester.pump();
       expect(find.byType(InboxCardView), findsNWidgets(_all.length));

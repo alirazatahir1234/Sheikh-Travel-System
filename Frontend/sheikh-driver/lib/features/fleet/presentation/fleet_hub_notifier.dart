@@ -212,6 +212,7 @@ class FleetHubNotifier extends AutoDisposeAsyncNotifier<FleetHubState> {
             sort: current.sort,
             search: current.search,
             realtimeStatus: current.realtimeStatus,
+            isRefreshing: true,
           ),
         );
       }

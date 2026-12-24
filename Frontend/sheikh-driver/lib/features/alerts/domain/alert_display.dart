@@ -8,7 +8,12 @@ String normalizeAlertEventType(String raw) {
   return switch (k) {
     'device_offline' || 'gps_offline' || 'offline' => 'vehicle_offline',
     'device_online' || 'vehicle_online' || 'gps_online' => 'online',
-    'overspeed' || 'speed_alert' || 'over_speed' || 'speed' => 'speed_exceeded',
+    'overspeed' ||
+    'speed_alert' ||
+    'over_speed' ||
+    'speed' ||
+    'road_speed_exceeded' =>
+      'speed_exceeded',
     'geofence_entered' || 'geofenceenter' => 'geofence_enter',
     'geofence_exited' || 'geofenceexit' => 'geofence_exit',
     'harsh_brake' || 'hard_braking' || 'harshbraking' => 'harsh_braking',

@@ -90,7 +90,7 @@ class VehicleWords {
       place: address == null
           ? ''
           : group == VehicleGroup.noSignal
-              ? l10n.owLastSeenAt(address)
+              ? l10n.owLastSeenAt(setApart(l10n, address))
               : address,
     );
   }
@@ -102,8 +102,8 @@ String vehiclePlate(FleetVehicleLocation v) {
   return plate.isNotEmpty ? plate : v.vehicleName.trim();
 }
 
-/// SOS first, then moving, parked and no signal, then vehicles without a
-/// tracker; by plate inside each.
+/// SOS first, then moving, parked and no signal, then the ones that never
+/// reported; by plate inside each.
 int compareForOwner(
   FleetVehicleLocation a,
   FleetVehicleLocation b, {
@@ -111,7 +111,7 @@ int compareForOwner(
 }) {
   int rank(FleetVehicleLocation v) {
     if (v.status == FleetTrackStatus.sos) return 0;
-    if (!hasTracker(v)) return 4;
+    if (neverReported(v)) return 4;
     return switch (vehicleGroupOf(v, now: now)) {
       VehicleGroup.moving => 1,
       VehicleGroup.parked => 2,

@@ -12,10 +12,13 @@ class SosDispatchApi {
   SosDispatchApi(this._dio);
   final Dio _dio;
 
+  /// Most calls one answer can hold.
+  static const limit = 200;
+
   Future<List<SosEvent>> events({required bool open}) async {
     final res = await _dio.get<Map<String, dynamic>>(
       ApiEndpoints.sosDispatchEvents,
-      queryParameters: {'status': open ? 'Open' : 'Resolved', 'limit': 50},
+      queryParameters: {'status': open ? 'Open' : 'Resolved', 'limit': limit},
     );
     return ApiResponseParser.dataList(res.data).map(SosEvent.fromJson).toList();
   }

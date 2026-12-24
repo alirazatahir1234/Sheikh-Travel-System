@@ -10,6 +10,10 @@ enum VehicleGroup { moving, parked, noSignal }
 bool hasTracker(FleetVehicleLocation v) =>
     v.hasGps || v.status == FleetTrackStatus.neverSeen;
 
+/// No tracker, or one that has not sent anything yet: not a lost signal.
+bool neverReported(FleetVehicleLocation v) =>
+    !hasTracker(v) || v.lastUpdated == null;
+
 VehicleGroup vehicleGroupOf(FleetVehicleLocation v, {DateTime? now}) {
   switch (v.status) {
     case FleetTrackStatus.moving:

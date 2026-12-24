@@ -730,13 +730,18 @@ class OwnerChoices<T> extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (c.count != null)
-                    Text(
-                      '${c.count}',
-                      style: OwnerText.head(context).copyWith(
-                        fontSize: 20,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: fg,
+                    // Smaller rather than broken: "120" over "0" reads as 120.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${c.count}',
+                        maxLines: 1,
+                        style: OwnerText.head(context).copyWith(
+                          fontSize: 20,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                        ),
                       ),
                     ),
                   Text(

@@ -142,12 +142,6 @@ abstract class AppLocalizations {
   /// **'See all {count}'**
   String owSeeAll(String count);
 
-  /// No description provided for @owAllWell.
-  ///
-  /// In en, this message translates to:
-  /// **'All is well'**
-  String get owAllWell;
-
   /// No description provided for @owNeedsYou.
   ///
   /// In en, this message translates to:
@@ -244,23 +238,11 @@ abstract class AppLocalizations {
   /// **'Never sent a signal'**
   String get owNeverSent;
 
-  /// No description provided for @owNoSignalSince.
-  ///
-  /// In en, this message translates to:
-  /// **'No signal {time}'**
-  String owNoSignalSince(String time);
-
   /// No description provided for @owJustNow.
   ///
   /// In en, this message translates to:
   /// **'just now'**
   String get owJustNow;
-
-  /// No description provided for @owLastSeenAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Last seen at {place}'**
-  String owLastSeenAt(String place);
 
   /// No description provided for @owEngineOnStanding.
   ///
@@ -285,12 +267,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Map'**
   String get owMap;
-
-  /// No description provided for @owList.
-  ///
-  /// In en, this message translates to:
-  /// **'List'**
-  String get owList;
 
   /// No description provided for @owFindVehicle.
   ///
@@ -430,12 +406,6 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get owDone;
 
-  /// No description provided for @owPressedSos.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} pressed SOS'**
-  String owPressedSos(String name);
-
   /// No description provided for @owSosButton.
   ///
   /// In en, this message translates to:
@@ -495,12 +465,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hard acceleration'**
   String get owHardAcceleration;
-
-  /// No description provided for @owLeftZone.
-  ///
-  /// In en, this message translates to:
-  /// **'Left {zone}'**
-  String owLeftZone(String zone);
 
   /// No description provided for @owLeftZonePlain.
   ///
@@ -615,12 +579,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open security'**
   String get owOpenSecurity;
-
-  /// No description provided for @owUndo.
-  ///
-  /// In en, this message translates to:
-  /// **'Undo'**
-  String get owUndo;
 
   /// No description provided for @owMarkedDone.
   ///
@@ -1347,6 +1305,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Engine on or off, 1 time} other{Engine on and off, {count} times}}'**
   String owEngineTimes(int count);
+
+  /// No description provided for @owNeverReported.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracker, or nothing sent yet'**
+  String get owNeverReported;
+
+  /// No description provided for @owAllWell.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs you now'**
+  String get owAllWell;
+
+  /// No description provided for @owTypeTrackerAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracker alarm'**
+  String get owTypeTrackerAlarm;
+
+  /// No description provided for @owTypeFuel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fuel may have been taken'**
+  String get owTypeFuel;
+
+  /// No description provided for @owTypeEngineFault.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine fault'**
+  String get owTypeEngineFault;
+
+  /// No description provided for @owTypeIdling.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine on, standing too long'**
+  String get owTypeIdling;
+
+  /// No description provided for @owTypeService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service is due'**
+  String get owTypeService;
+
+  /// No description provided for @owUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get owUndo;
+
+  /// No description provided for @owNoSignalSince.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal {time}'**
+  String owNoSignalSince(String time);
+
+  /// No description provided for @owList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get owList;
+
+  /// No description provided for @owLeftZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Left {zone}'**
+  String owLeftZone(String zone);
+
+  /// No description provided for @owPressedSos.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} pressed SOS'**
+  String owPressedSos(String name);
+
+  /// No description provided for @owLastSeenAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen at {place}'**
+  String owLastSeenAt(String place);
 
   /// No description provided for @statusStarted.
   ///

@@ -22,6 +22,7 @@ import '../../fleet/domain/vehicle_group.dart';
 import '../../fleet/presentation/fleet_hub_notifier.dart';
 import '../../fleet/presentation/fleet_hub_screen.dart'
     show showCompanyFilterSheet;
+import '../../fleet/presentation/owner/owner_fleet.dart';
 import '../../fleet/presentation/platform_company_filter.dart';
 
 /// First tab of owners: what needs them, then where the vehicles are.
@@ -43,7 +44,9 @@ class OwnerHomeScreen extends ConsumerWidget {
           if (canGps) ref.read(fleetHubProvider.notifier).refresh(),
         ]);
 
-    final ready = !inbox.loading && !inbox.needsCompany;
+    // An SOS is shown while the rest is still being checked.
+    final ready =
+        !inbox.needsCompany && (!inbox.loading || inbox.cards.isNotEmpty);
     // Without GPS.View there is no Alerts tab for the rest of the cards.
     final cards =
         canGps ? inbox.cards.take(_shown).toList() : inbox.cards.toList();
@@ -52,7 +55,7 @@ class OwnerHomeScreen extends ConsumerWidget {
       onRefresh: refresh,
       children: [
         _TopRow(session: session),
-        if (inbox.loading)
+        if (inbox.loading && !ready)
           const Align(
             alignment: AlignmentDirectional.centerStart,
             child: SgSkeleton(height: 34, width: 220),
@@ -267,7 +270,7 @@ class _Fleet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final async = ref.watch(fleetHubProvider);
+    final async = ref.watch(ownerFleetProvider);
     final hub = async.valueOrNull;
     final rows = hub?.locations ?? const <FleetVehicleLocation>[];
     final failed = hub == null || hub.loadError != null;

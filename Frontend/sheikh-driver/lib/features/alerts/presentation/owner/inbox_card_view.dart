@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/l10n/owner_time.dart';
 import '../../../../shared/widgets/open_location.dart';
 import '../../../../shared/widgets/owner_ui.dart';
 import '../../domain/owner_inbox.dart';
@@ -36,13 +37,15 @@ class InboxCardView extends StatelessWidget {
     final l10n = context.l10n;
     final words = InboxWords.of(l10n, card);
     final actions = buttons ? _actions(context, words) : const <Widget>[];
-    // Several alerts in one card have no single page to open.
-    final alertId = card.kind != InboxKind.engine && card.alertIds.length == 1
-        ? card.alertIds.first
-        : null;
+    final single = card.kind != InboxKind.engine && card.alertIds.length == 1;
+    final several = card.kind != InboxKind.engine && card.events.length > 1;
     return OwnerCard(
       padding: const EdgeInsets.all(14),
-      onTap: alertId == null ? null : () => onOpen('/alerts/$alertId'),
+      onTap: single
+          ? () => onOpen('/alerts/${card.alertIds.first}')
+          : several
+              ? () => _pickOne(context, words.title)
+              : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -67,6 +70,33 @@ class InboxCardView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Which of the alerts in this card? Each has its own page.
+  Future<void> _pickOne(BuildContext context, String title) async {
+    final l10n = context.l10n;
+    final id = await showOwnerSheet<int>(
+      context,
+      title: title,
+      builder: (context) => OwnerSection(
+        children: [
+          for (final e in card.events)
+            OwnerRow(
+              title:
+                  TimeOfDay.fromDateTime(e.timestamp.toLocal()).format(context),
+              sub: joinParts(l10n, [
+                agoText(l10n, e.timestamp),
+                if (card.kind == InboxKind.tooFast && e.speed > 0)
+                  l10n.owSpeed(e.speed.round().toString()),
+                e.geofenceName,
+              ]),
+              last: e == card.events.last,
+              onTap: () => Navigator.of(context).pop(e.id),
+            ),
+        ],
+      ),
+    );
+    if (id != null) onOpen('/alerts/$id');
   }
 
   List<Widget> _actions(BuildContext context, InboxWords words) {

@@ -76,14 +76,15 @@ class InboxWords {
           action: act.$1,
           actionLabel: act.$2,
         );
-    String times(String title) => l10n.owTitleTimes(many, title);
+    String times(String title) =>
+        many == 1 ? title : l10n.owTitleTimes(many, setApart(l10n, title));
 
     switch (c.kind) {
       case InboxKind.sos:
         return words(
           c.driverName == null
               ? l10n.owSosButton
-              : l10n.owPressedSos(c.driverName!),
+              : l10n.owPressedSos(setApart(l10n, c.driverName!)),
           joinParts(l10n, [plate, place, ago]),
           Icons.sos_rounded,
           OwnerTone.hot,
@@ -124,7 +125,7 @@ class InboxWords {
       case InboxKind.urgent:
         return words(
           times(l10n.owUrgentAlert),
-          joinParts(l10n, [alertTypeMeta(c.type ?? '').title, about]),
+          joinParts(l10n, [_typeName(l10n, c.type ?? ''), about]),
           Icons.warning_amber_rounded,
           OwnerTone.danger,
           see,
@@ -145,7 +146,10 @@ class InboxWords {
               : l10n.owNoSignalFor(spanText(l10n, clock.difference(c.time!))),
           joinParts(
             l10n,
-            [plate, if (place != null) l10n.owLastSeenAt(place)],
+            [
+              plate,
+              if (place != null) l10n.owLastSeenAt(setApart(l10n, place))
+            ],
           ),
           Icons.signal_wifi_off_rounded,
           OwnerTone.danger,
@@ -185,7 +189,9 @@ class InboxWords {
       case InboxKind.leftZone:
         return words(
           times(
-            c.zone == null ? l10n.owLeftZonePlain : l10n.owLeftZone(c.zone!),
+            c.zone == null
+                ? l10n.owLeftZonePlain
+                : l10n.owLeftZone(setApart(l10n, c.zone!)),
           ),
           about,
           Icons.fence_outlined,
@@ -217,7 +223,7 @@ class InboxWords {
       case InboxKind.vehicleAlert:
         return words(
           times(l10n.owVehicleAlert),
-          joinParts(l10n, [alertTypeMeta(c.type ?? '').title, about]),
+          joinParts(l10n, [_typeName(l10n, c.type ?? ''), about]),
           Icons.notifications_active_outlined,
           OwnerTone.warn,
           see,
@@ -271,3 +277,14 @@ String inboxSourceNames(AppLocalizations l10n, Set<InboxSource> sources) =>
             InboxSource.papers => l10n.owSourcePapers,
           },
     ]);
+
+/// What a general "vehicle alert" is about. The older names are English only,
+/// so elsewhere a type without its own words is left out.
+String? _typeName(AppLocalizations l10n, String type) => switch (type) {
+      'alarm' => l10n.owTypeTrackerAlarm,
+      'fuel_theft' || 'fuel_fraud' => l10n.owTypeFuel,
+      'engine_fault' => l10n.owTypeEngineFault,
+      'idle_vehicle' => l10n.owTypeIdling,
+      'maintenance_due' => l10n.owTypeService,
+      _ => l10n.localeName.startsWith('en') ? alertTypeMeta(type).title : null,
+    };

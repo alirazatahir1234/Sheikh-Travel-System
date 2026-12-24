@@ -18,6 +18,7 @@ import '../fleet_vehicle_filters.dart';
 import '../widgets/vehicle_comms_buttons.dart';
 import 'owner_vehicles_screen.dart';
 import 'plate_pin_icons.dart';
+import 'owner_fleet.dart';
 import 'vehicle_words.dart';
 
 /// Camera that shows all [points] in a free area of [size] dp. Worked out here
@@ -99,7 +100,7 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
   }
 
   List<FleetVehicleLocation> get _rows =>
-      ref.read(fleetHubProvider).valueOrNull?.locations ?? const [];
+      ref.read(ownerFleetProvider).valueOrNull?.locations ?? const [];
 
   Future<void> _refresh() => ref.read(fleetHubProvider.notifier).refresh();
 
@@ -303,10 +304,10 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    ref.listen(fleetHubProvider, (_, __) => _syncPins());
-    final load = ref.watch(fleetHubProvider.select(vehiclesLoadOf));
+    ref.listen(ownerFleetProvider, (_, __) => _syncPins());
+    final load = ref.watch(ownerFleetProvider.select(vehiclesLoadOf));
     final hasPlaces = ref.watch(
-      fleetHubProvider.select(
+      ownerFleetProvider.select(
         (a) => a.valueOrNull?.locations.any((v) => v.hasMapCoords) ?? false,
       ),
     );
@@ -347,6 +348,14 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  // Opened from Home or a vehicle: there is a page to return to.
+                  if (ModalRoute.canPopOf(context) ?? false)
+                    OwnerRoundButton(
+                      icon: Icons.arrow_back_rounded,
+                      label: l10n.owBack,
+                      raised: true,
+                      onPressed: () => context.pop(),
+                    ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(24),
@@ -362,9 +371,7 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
                       label: l10n.owList,
                       icon: Icons.format_list_bulleted_rounded,
                       kind: OwnerButtonKind.white,
-                      onPressed: () => context.canPop()
-                          ? context.pop()
-                          : context.go('/fleet'),
+                      onPressed: () => context.go('/fleet'),
                     ),
                   ),
                   if (load == VehiclesLoad.ready)
@@ -403,7 +410,7 @@ class _OwnerMapScreenState extends ConsumerState<OwnerMapScreen> {
           WidgetsBinding.instance.addPostFrameCallback(_measureCard);
           final l10n = context.l10n;
           ref.watch(fleetClockProvider);
-          final hub = ref.watch(fleetHubProvider).valueOrNull;
+          final hub = ref.watch(ownerFleetProvider).valueOrNull;
           final v = hub?.locations.where((v) => v.vehicleId == _id).firstOrNull;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -442,6 +449,8 @@ class _VehicleOnMap extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           VehicleLines(
+            // Room for the map; the full address is on the vehicle's page.
+            placeLines: 4,
             vehicle: v,
             words: VehicleWords.of(l10n, v),
             withCompany: watchAllCompanies(ref),
