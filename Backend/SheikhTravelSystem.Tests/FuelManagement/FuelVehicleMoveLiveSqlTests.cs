@@ -2,12 +2,14 @@ using Dapper;
 using FluentAssertions;
 using FluentAssertions.Execution;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging.Abstractions;
 using SheikhTravelSystem.Application.Features.FuelManagement.Commands;
 using SheikhTravelSystem.Application.Features.FuelManagement.DTOs;
 using SheikhTravelSystem.Application.Features.FuelManagement.Queries;
 using SheikhTravelSystem.Application.Features.Vehicles.Commands;
 using SheikhTravelSystem.Application.Features.Vehicles.DTOs;
 using SheikhTravelSystem.Domain.Enums;
+using SheikhTravelSystem.Infrastructure.Persistence.Migrations;
 using SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 
 namespace SheikhTravelSystem.Tests.FuelManagement;
@@ -176,5 +178,49 @@ public class FuelVehicleMoveLiveSqlTests(TravelNexusLiveDbFixture fixture)
         (await db.ExecuteScalarAsync<int>("SELECT TenantId FROM Vehicles WHERE Id = @Id", new { van.Id })).Should().Be(from.TenantId);
         (await RowsAsync(from.TenantId, van.Id)).Should().Equal(Each(1));
         (await RowsAsync(to.TenantId, van.Id)).Should().Equal(Each(0));
+    }
+
+    [TravelLiveSqlFact]
+    public async Task The_repair_gives_fuel_rows_left_behind_by_an_earlier_move_to_the_vehicles_company()
+    {
+        var (from, to) = (await CompanyAsync("from"), await CompanyAsync("to"));
+        var moved = await VanAsync(from, "Van moved before the fix");
+        var stays = await VanAsync(from, "Van that stays");
+        await using (var db = fixture.OpenDb())
+        {
+            // More readings than one batch, then the move as it was before: only the vehicle changes company.
+            await db.ExecuteAsync("""
+                INSERT INTO FuelReadings (TenantId, VehicleId, FuelSensorId, RawValue, CalibratedLiters, DeviceTimestamp)
+                SELECT TOP (6000) @TenantId, @Id, @SensorId, 2.5, 30, DATEADD(DAY, -10, GETUTCDATE())
+                FROM sys.all_columns a CROSS JOIN sys.all_columns b;
+                UPDATE Vehicles SET TenantId = @To WHERE Id = @Id;
+                """, new { from.TenantId, moved.Id, moved.SensorId, To = to.TenantId });
+        }
+        (await RowsAsync(to.TenantId, moved.Id)).Should().Equal(Each(0), "this is the stranded state the repair is for");
+
+        await FuelVehicleMoveRepairMigration.ApplyAsync(fixture.Factory, NullLogger.Instance);
+
+        var all = Each(1);
+        all["FuelReadings"] = 6001;
+        (await RowsAsync(to.TenantId, moved.Id)).Should().Equal(all);
+        (await RowsAsync(from.TenantId, moved.Id)).Should().Equal(Each(0));
+        (await RowsAsync(from.TenantId, stays.Id)).Should().Equal(Each(1), "a vehicle that never moved keeps its rows");
+        (await RowsAsync(to.TenantId, stays.Id)).Should().Equal(Each(0));
+
+        using (var session = fixture.Open(to))
+            await session.Ok(Register(moved.Id, "Replacement"));
+
+        // A second run changes nothing.
+        await FuelVehicleMoveRepairMigration.ApplyAsync(fixture.Factory, NullLogger.Instance);
+        all["FuelSensors"] = 2;
+        (await RowsAsync(to.TenantId, moved.Id)).Should().Equal(all);
+    }
+
+    [Fact]
+    public void The_repair_is_registered_once_after_the_fuel_tables_exist()
+    {
+        var names = DatabaseMigrationRegistry.All.Select(m => m.Name).ToList();
+        names.Should().ContainSingle(n => n == "FuelVehicleMoveRepairMigration");
+        names.IndexOf("FuelVehicleMoveRepairMigration").Should().BeGreaterThan(names.IndexOf("FuelEventDetectionMigration"));
     }
 }

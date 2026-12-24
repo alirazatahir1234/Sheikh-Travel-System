@@ -250,6 +250,8 @@ public static class DatabaseMigrationRegistry
             // Pins GPS to every existing company, then GPS stops being forced on everyone (modules sold separately).
             M("ModuleSeparationMigration", ModuleSeparationMigration.ApplyAsync),
             M("FuelPermissionGrantsMigration", FuelPermissionGrantsMigration.ApplyAsync),
+            // Fuel sensors and history left behind by vehicles that changed company before.
+            M("FuelVehicleMoveRepairMigration", FuelVehicleMoveRepairMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];
