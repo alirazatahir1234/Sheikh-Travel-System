@@ -43,6 +43,7 @@ export class PlanCatalogPage implements OnInit {
   newName = '';
   newDescription = '';
   newCurrency = '';
+  private codeManuallyEdited = false;
 
   readonly livePlans = computed(() => (this.catalog()?.plans ?? []).filter(p => !p.isArchived));
   readonly archivedPlans = computed(() => (this.catalog()?.plans ?? []).filter(p => p.isArchived));
@@ -201,14 +202,38 @@ export class PlanCatalogPage implements OnInit {
     this.newCode = '';
     this.newName = '';
     this.newDescription = '';
+    this.codeManuallyEdited = false;
     // The currency other plans bill in is the likely choice; it is shown and can be changed.
     this.newCurrency = this.livePlans().find(p => p.current)?.current?.currencyCode ?? '';
     this.newError.set(null);
     this.newOpen.set(true);
   }
 
+  onNewNameChange(name: string): void {
+    this.newName = name;
+    if (!this.codeManuallyEdited) {
+      this.newCode = this.formatPlanCode(name);
+    }
+    if (this.newError()) this.newError.set(null);
+  }
+
+  onNewCodeChange(code: string): void {
+    this.newCode = code;
+    this.codeManuallyEdited = code.trim().length > 0;
+    if (this.newError()) this.newError.set(null);
+  }
+
+  private formatPlanCode(raw: string): string {
+    return raw
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 30);
+  }
+
   createPlan(): void {
-    const code = this.newCode.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const code = this.formatPlanCode(this.newCode || this.newName);
     const currency = this.newCurrency.trim().toUpperCase();
     if (!code || !this.newName.trim()) { this.newError.set('A code and a name are required.'); return; }
     if (!/^[A-Z]{3}$/.test(currency)) { this.newError.set('Enter the billing currency as a three-letter code, for example PKR.'); return; }

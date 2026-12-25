@@ -160,16 +160,22 @@
         <div class="sgs-field-row">
           <div class="sgs-field">
             <label for="sgs-new-code">Code *</label>
-            <input id="sgs-new-code" class="sgs-input" type="text" maxlength="30" placeholder="GROWTH" autocomplete="off" [(ngModel)]="newCode" />
+            <input id="sgs-new-code" class="sgs-input" style="text-transform:uppercase" type="text" maxlength="30"
+                   placeholder="e.g. RENTAL_STARTER" autocomplete="off"
+                   [ngModel]="newCode" (ngModelChange)="onNewCodeChange($event)" />
+            <span class="help">Auto-filled from Name, or enter your own (A–Z, 0–9, _).</span>
           </div>
           <div class="sgs-field">
             <label for="sgs-new-currency">Billing currency *</label>
-            <input id="sgs-new-currency" class="sgs-input" type="text" maxlength="3" placeholder="ISO code" autocomplete="off" [(ngModel)]="newCurrency" />
+            <input id="sgs-new-currency" class="sgs-input" style="text-transform:uppercase" type="text" maxlength="3"
+                   placeholder="e.g. PKR" autocomplete="off"
+                   [(ngModel)]="newCurrency" (ngModelChange)="newError() && newError.set(null)" />
           </div>
         </div>
         <div class="sgs-field">
           <label for="sgs-new-name">Name *</label>
-          <input id="sgs-new-name" class="sgs-input" type="text" maxlength="100" autocomplete="off" [(ngModel)]="newName" />
+          <input id="sgs-new-name" class="sgs-input" type="text" maxlength="100" placeholder="e.g. Rental System Only - Starter"
+                 autocomplete="off" [ngModel]="newName" (ngModelChange)="onNewNameChange($event)" />
         </div>
         <div class="sgs-field">
           <label for="sgs-new-desc">Description</label>
