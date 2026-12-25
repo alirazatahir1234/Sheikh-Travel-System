@@ -1102,6 +1102,21 @@
   div { display: flex; justify-content: space-between; font-size: .85rem; }
   dt { margin: 0; color: var(--stb-text-muted); }
   dd { margin: 0; font-weight: 700; }
+
+  // Yearly discount line: a muted subtraction line between the list and the final.
+  .summary-discount {
+    dt { color: var(--stb-success, #10b981); }
+    dd { color: var(--stb-success, #10b981); font-weight: 600; }
+  }
+
+  // Minimum-billing hint sits under Billed Vehicles on its own line.
+  .summary-hint {
+    display: block;
+    margin-top: 2px;
+    font-size: .72rem;
+    font-weight: 400;
+    color: var(--stb-text-muted);
+  }
 }
 
 .checklist-progress {

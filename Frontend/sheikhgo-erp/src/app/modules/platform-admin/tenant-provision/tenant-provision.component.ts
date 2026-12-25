@@ -202,7 +202,8 @@ export class TenantProvisionComponent implements OnInit {
         products: new FormControl<CompanyProductCode[]>(['GPS'], Validators.required),
         planName: ['', Validators.required],
         billingCycle: [DEFAULT_BILLING_CYCLE, Validators.required],
-        subscriptionStartDate: [toIsoDate(new Date()), Validators.required],
+        // Empty by default so the admin explicitly picks a billing start date.
+        subscriptionStartDate: [null as string | null, Validators.required],
         moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], Validators.required),
         maxUsers: [null as number | null, [Validators.min(0)]],
         maxVehicles: [null as number | null, [Validators.min(0)]],
@@ -608,6 +609,19 @@ export class TenantProvisionComponent implements OnInit {
     };
   }
 
+  /**
+   * The yearly list price before the plan's percentage discount is applied — so the Summary can
+   * show "list − discount = final" rather than only the net yearly amount. Null when no plan is
+   * loaded or the plan prices the year exactly (no percentage to show).
+   */
+  get summaryYearlyList(): number | null {
+    const q = this.quote;
+    if (!q || q.yearlyExact || q.yearlyDiscountPct <= 0) return null;
+    // Twelve months of the monthly total (plan + add-ons) rounded in the quote's currency.
+    const factor = q.currencyCode.trim().toUpperCase() === 'JPY' ? 1 : 100;
+    return Math.round(q.monthly * 12 * factor) / factor;
+  }
+
   /** The cycles the chosen plan offers, Yearly first (SG-47); both when the plan could not be loaded. */
   get billingCycleOptions(): BillingCycle[] {
     const quote = this.quote;
@@ -720,8 +734,15 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   get checklistItems(): { label: string; done: boolean }[] {
+    // "Tenant profile defined" is driven by the two fields the admin actually types here —
+    // name and slug — so the item ticks as soon as those are valid, even if the slug
+    // availability check is still in flight. The submit still blocks on a taken slug.
+    const nameCtrl = this.profileGroup.get('name');
+    const slugCtrl = this.profileGroup.get('slug');
+    const nameOk = !!nameCtrl && !nameCtrl.errors;
+    const slugOk = !!slugCtrl && !slugCtrl.hasError('required') && !slugCtrl.hasError('pattern');
     return [
-      { label: 'Tenant profile defined', done: this.profileGroup.valid },
+      { label: 'Tenant profile defined', done: nameOk && slugOk },
       { label: 'Plan & modules selected', done: this.planGroup.valid && this.activeModuleCount > 0 },
       { label: 'Initial administrator setup', done: this.adminGroup.valid },
       { label: 'Contact & localization', done: this.brandingGroup.valid },

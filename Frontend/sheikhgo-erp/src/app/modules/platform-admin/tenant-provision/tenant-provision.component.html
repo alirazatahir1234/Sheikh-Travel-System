@@ -522,13 +522,9 @@
           <h3>Security &amp; Compliance</h3>
         </div>
         <div class="toggle-grid">
-          <div class="toggle-row">
-            <div>
-              <strong>MFA Required for All Users</strong>
-              <p id="mfa-unavailable">Not available yet: multi-factor sign-in is not built, so nothing would be enforced.</p>
-            </div>
-            <mat-slide-toggle formControlName="isMfaRequired" aria-describedby="mfa-unavailable"></mat-slide-toggle>
-          </div>
+          <!-- MFA row is intentionally hidden until multi-factor sign-in actually ships; the
+               isMfaRequired FormControl stays in the group as a disabled value so the submit
+               payload still carries isMfaRequired:false and existing specs continue to compile. -->
           <div class="toggle-row toggle-row--inline">
             <div><strong>Enforce Password Expiry</strong><p>Rotate credentials periodically</p></div>
             <div class="toggle-row__controls">
@@ -676,9 +672,29 @@
           <div><dt>User Quota</dt><dd>{{ summaryUserQuota }}</dd></div>
           <div *ngIf="hasGps"><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
           <ng-container *ngIf="quote as q; else summaryPriceUnavailable">
-            <div *ngIf="!q.flat"><dt>Billed Vehicles</dt><dd>{{ q.billedUnits }}</dd></div>
+            <div *ngIf="hasGps && !q.flat">
+              <dt>Billed Vehicles</dt>
+              <dd>
+                {{ q.billedUnits }}
+                <small *ngIf="q.billedUnits > licensedDevices" class="summary-hint">
+                  Plan minimum of {{ q.billedUnits }} vehicles applies
+                </small>
+              </dd>
+            </div>
             <div><dt>Billing</dt><dd>{{ billingCycle }}</dd></div>
-            <div *ngIf="isYearly"><dt>Price per year</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd></div>
+            <ng-container *ngIf="isYearly">
+              <ng-container *ngIf="!q.yearlyExact && q.yearlyDiscountPct > 0 && summaryYearlyList !== null">
+                <div><dt>Price per year (list)</dt><dd>{{ money(summaryYearlyList, q.currencyCode) }}</dd></div>
+                <div class="summary-discount">
+                  <dt>Yearly discount ({{ q.yearlyDiscountPct }}%)</dt>
+                  <dd>−{{ money(summaryYearlyList - q.yearly, q.currencyCode) }}</dd>
+                </div>
+                <div><dt>Final yearly amount</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd></div>
+              </ng-container>
+              <div *ngIf="q.yearlyExact || q.yearlyDiscountPct <= 0 || summaryYearlyList === null">
+                <dt>Price per year</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd>
+              </div>
+            </ng-container>
             <div *ngIf="!isYearly"><dt>Price per month</dt><dd>{{ money(q.monthly, q.currencyCode) }}</dd></div>
             <div><dt>Trial</dt><dd>{{ q.trialDays > 0 ? q.trialDays + ' days' : 'None' }}</dd></div>
           </ng-container>
