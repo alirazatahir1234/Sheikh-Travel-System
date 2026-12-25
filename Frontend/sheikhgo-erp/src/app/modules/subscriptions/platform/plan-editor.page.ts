@@ -2,17 +2,26 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs/operators';
+import { finalize, switchMap, timeout } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { EntitlementStore } from '../../../core/subscription/entitlement.store';
 import {
-  PlanLimit, PlanModuleOption, PlanVersion, PlanVersionDraft, PlanVersionEditor, PublishApplyMode,
-  SUBSCRIPTION_PERMISSIONS
+  BILLING_CURRENCIES, PLAN_GROUPS, PlanLimit, PlanModuleOption, PlanVersion, PlanVersionDraft, PlanVersionEditor,
+  PublishApplyMode, SUBSCRIPTION_PERMISSIONS
 } from '../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { formatMoney, formatNumber, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
+import { currencyLabel } from '../../../core/utils/currency-label';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TenantDatePipe } from '../../../shared/pipes/tenant-date.pipe';
+// MULTI_VERTICAL_BACKEND_PENDING(B.3/B.4): the editor reads `verticalCode` / `includedVerticals`
+// from the loaded draft when present, warns on cross-vertical ticks, and sends them back verbatim on save.
+import {
+  classifyModule,
+  ENTERPRISE_VERTICAL,
+  findVertical,
+  PlanVerticalCode
+} from '../../../core/subscription/plan-vertical-catalog';
 
 type ModuleState = 'Included' | 'AddOn' | 'None';
 type ModuleFilter = 'All' | ModuleState;
@@ -92,7 +101,7 @@ const SECTIONS = [
   templateUrl: './plan-editor.page.html',
   styles: [`
     .layout { display: grid; grid-template-columns: 168px minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
-    .rail, .side { position: sticky; top: 8px; }
+    .rail, .side { position: sticky; top: 8px; max-height: calc(100dvh - var(--stb-topbar-h, 72px) - 24px); overflow-y: auto; }
     .rail a { display: block; padding: 6px 10px; border-radius: 6px; color: #64748b; text-decoration: none; font-weight: 500; cursor: pointer; }
     .rail a:hover { background: #f1f5f9; color: #0f172a; }
     .form > section { margin-bottom: 12px; scroll-margin-top: 12px; }
@@ -169,6 +178,8 @@ export class PlanEditorPage implements OnInit {
   readonly moduleFilters = MODULE_FILTERS;
   readonly moduleStateLabel = MODULE_STATE_LABEL;
   readonly moduleStates: ModuleState[] = ['Included', 'AddOn', 'None'];
+  readonly currencies = BILLING_CURRENCIES;
+  readonly planGroups = PLAN_GROUPS;
 
   readonly editor = signal<PlanVersionEditor | null>(null);
   readonly loading = signal(true);
@@ -178,6 +189,8 @@ export class PlanEditorPage implements OnInit {
 
   /** The editable copy; `editor().version` stays as loaded. */
   form!: PlanVersionDraft;
+  planName = '';
+  planDescription = '';
   limits: PlanLimit[] = [];
   moduleState: Record<string, ModuleState> = {};
   /** Bumped on every module change so the computed module views below re-read `moduleState`. */
@@ -257,7 +270,8 @@ export class PlanEditorPage implements OnInit {
       switchMap(params => {
         this.loading.set(true);
         this.error.set(null);
-        return this.api.getPlanVersion(Number(params.get('id')));
+        const id = Number(params.get('id'));
+        return this.api.getPlanVersion(id).pipe(timeout(25_000));
       }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
@@ -269,8 +283,27 @@ export class PlanEditorPage implements OnInit {
     });
   }
 
+  currencyOptions(): readonly { code: string; name: string }[] {
+    const current = (this.form?.currencyCode || '').trim().toUpperCase();
+    if (!current || this.currencies.some(c => c.code === current)) return this.currencies;
+    return [{ code: current, name: current }, ...this.currencies];
+  }
+
+  currencyOptionLabel(c: { code: string; name: string }): string {
+    return `${currencyLabel(c.code)} — ${c.name}`;
+  }
+
+  planGroupOptions(): readonly { code: string; label: string }[] {
+    const current = (this.form?.planGroup || '').trim();
+    if (!current || this.planGroups.some(g => g.code.toLowerCase() === current.toLowerCase())) return this.planGroups;
+    return [{ code: current, label: current }, ...this.planGroups];
+  }
+
   private apply(editor: PlanVersionEditor): void {
     const v = editor.version;
+    this.planName = v.planName ?? '';
+    this.planDescription = v.planDescription ?? '';
+    this.applyMode = editor.publish.tenantsOnPublished > 0 && this.canMoveTenants ? 'NextRenewal' : 'NewOnly';
     this.form = {
       pricingModel: v.pricingModel,
       currencyCode: v.currencyCode,
@@ -298,7 +331,11 @@ export class PlanEditorPage implements OnInit {
       changeNotes: v.changeNotes ?? '',
       modules: [...v.modules],
       addOnModules: [...v.addOnModules],
-      limits: []
+      limits: [],
+      // MULTI_VERTICAL_BACKEND_PENDING(B.4): today's API doesn't ship these; `verticalCode` falls
+      // back to `planGroup` so legacy drafts still classify.
+      verticalCode: (v as PlanVersion & { verticalCode?: string | null }).verticalCode ?? null,
+      includedVerticals: (v as PlanVersion & { includedVerticals?: readonly string[] | null }).includedVerticals ?? null
     };
     this.limits = LIMIT_ROWS.map(row => {
       const saved = v.limits.find(l => l.key === row.key);
@@ -334,8 +371,42 @@ export class PlanEditorPage implements OnInit {
 
   // ── Modules ─────────────────────────────────────────────────────────────────────────────
 
+  /**
+   * The plan's own vertical, read from `form.verticalCode` (preferred; B.4 will persist it) with
+   * `planGroup` as the pre-B.4 fallback. Returns null when the value does not map to a known vertical —
+   * in that case we skip the cross-vertical warning rather than guess.
+   */
+  private ownVertical(): PlanVerticalCode | null {
+    const candidate = (this.form?.verticalCode || this.form?.planGroup || '').trim().toUpperCase();
+    return candidate && findVertical(candidate) ? (candidate as PlanVerticalCode) : null;
+  }
+
+  /** Enterprise plan's composed verticals (B.4 persists it; empty list before then). */
+  private ownIncludedVerticals(): readonly PlanVerticalCode[] {
+    return this.form?.includedVerticals?.filter(c => !!findVertical(c)) as PlanVerticalCode[] ?? [];
+  }
+
+  /**
+   * Ticking a module that `classifyModule` says belongs to another vertical is unusual — a Cargo plan
+   * ticking RENTAL, say — so surface it. Enterprise plans still get the warning when the module's
+   * vertical is not in `includedVerticals`; a backend validator (D) is what actually blocks publish.
+   */
+  private confirmCrossVertical(code: string): boolean {
+    const own = this.ownVertical();
+    if (!own) return true;
+    const classification = classifyModule(code);
+    if (classification.band !== 'VerticalOwned' || !classification.owningVertical) return true;
+    const owner = classification.owningVertical;
+    if (own === owner) return true;
+    if (own === ENTERPRISE_VERTICAL && this.ownIncludedVerticals().includes(owner)) return true;
+    const ownName = findVertical(own)?.displayName ?? own;
+    const ownerName = findVertical(owner)?.displayName ?? owner;
+    return confirm(`"${code}" belongs to the ${ownerName} vertical. This plan is a ${ownName} plan — add it anyway?`);
+  }
+
   setModule(code: string, group: string, state: ModuleState): void {
     if (!this.editable() || group === CORE_MODULE_GROUP || this.moduleState[code] === state) return;
+    if ((state === 'Included' || state === 'AddOn') && !this.confirmCrossVertical(code)) return;
     this.moduleState[code] = state;
     this.moduleTick.update(n => n + 1);
     this.touch();
@@ -430,6 +501,20 @@ export class PlanEditorPage implements OnInit {
 
   // ── Save, publish, delete ───────────────────────────────────────────────────────────────
 
+  private clampInt(val: unknown, min: number, max: number, fallback: number): number {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = Math.round(Number(val));
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  private clampDecimal(val: unknown, min: number, max: number, fallback: number): number {
+    if (val === null || val === undefined || val === '') return fallback;
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
   private draft(): PlanVersionDraft {
     // Core modules are part of every plan: always saved as Included, whatever an older version held.
     for (const option of this.editor()?.moduleOptions ?? []) {
@@ -439,57 +524,106 @@ export class PlanEditorPage implements OnInit {
     const addOns = Object.entries(this.moduleState).filter(([, s]) => s === 'AddOn').map(([code]) => code);
     return {
       ...this.form,
-      currencyCode: this.form.currencyCode.trim().toUpperCase(),
-      priceYearly: this.hasYearlyPrice ? Number(this.form.priceYearly) : null,
+      planName: this.planName.trim() || null,
+      planDescription: this.planDescription.trim() || null,
+      currencyCode: (this.form.currencyCode || BILLING_CURRENCIES[0].code).trim().toUpperCase(),
+      unitPriceMonthly: this.clampDecimal(this.form.unitPriceMonthly, 0, 1_000_000_000, 0),
+      priceYearly: this.hasYearlyPrice ? this.clampDecimal(this.form.priceYearly, 0, 999_999_999, 0) : null,
+      quarterlyDiscountPct: this.clampDecimal(this.form.quarterlyDiscountPct, 0, 90, 0),
+      yearlyDiscountPct: this.clampDecimal(this.form.yearlyDiscountPct, 0, 90, 0),
+      minUnits: this.clampInt(this.form.minUnits, 1, 100_000, 1),
+      setupFee: this.clampDecimal(this.form.setupFee, 0, 1_000_000_000, 0),
+      trialDays: this.clampInt(this.form.trialDays, 0, 365, 0),
+      invoiceLeadDays: this.clampInt(this.form.invoiceLeadDays, 0, 60, 7),
+      paymentTermsDays: this.clampInt(this.form.paymentTermsDays, 0, 120, 14),
+      graceDays: this.clampInt(this.form.graceDays, 0, 120, 7),
+      restrictDays: this.clampInt(this.form.restrictDays, 0, 120, 7),
+      suspendedIngestDays: this.clampInt(this.form.suspendedIngestDays, 0, 365, 30),
+      retentionDays: this.clampInt(this.form.retentionDays, 0, 3650, 90),
+      planGroup: (this.form.planGroup || 'Standard').trim() || 'Standard',
       changeNotes: this.form.changeNotes?.trim() || null,
       modules,
       addOnModules: addOns,
       limits: this.limits.map(l => ({
         key: l.key, label: l.label,
-        value: l.value === null || l.value === undefined || (l.value as unknown) === '' ? null : Number(l.value),
+        value: l.value === null || l.value === undefined || (l.value as unknown) === '' ? null : Math.max(0, Math.round(Number(l.value) || 0)),
         isHard: l.isHard, note: l.note?.trim() || null
       }))
     };
   }
 
+  private validateBeforeSave(): string | null {
+    if (!this.planName.trim()) return 'Plan name is required.';
+    if (!this.planDescription.trim()) return 'Plan description is required.';
+    if (!this.form.offerMonthly && !this.form.offerQuarterly && !this.form.offerYearly) {
+      return 'Offer at least one billing cycle (Monthly, Quarterly or Yearly).';
+    }
+    return null;
+  }
+
   save(then?: () => void): void {
     const v = this.version();
-    if (!v || !this.editable()) return;
+    if (!v || !this.editable() || this.saving()) return;
+    const validationError = this.validateBeforeSave();
+    if (validationError) {
+      this.publishError.set(validationError);
+      this.toast.error(validationError);
+      return;
+    }
     this.saving.set(true);
     this.publishError.set(null);
+    let chainingPublish = false;
     this.api.saveDraft(v.id, this.draft()).pipe(
-      switchMap(() => this.api.getPlanVersion(v.id)),
+      timeout(25_000),
+      switchMap(() => this.api.getPlanVersion(v.id).pipe(timeout(25_000))),
+      finalize(() => { if (!chainingPublish) this.saving.set(false); }),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: editor => {
         this.apply(editor);
-        if (then) { then(); return; }
-        this.saving.set(false);
+        if (then) {
+          chainingPublish = true;
+          then();
+          return;
+        }
         this.toast.success('Draft saved.');
       },
       error: err => {
-        this.saving.set(false);
-        this.publishError.set(subscriptionErrorMessage(err, 'The draft could not be saved.'));
+        const msg = subscriptionErrorMessage(err, 'The draft could not be saved.');
+        this.publishError.set(msg);
+        this.toast.error(msg);
       }
     });
   }
 
   publish(): void {
     const v = this.version();
-    if (!v) return;
-    if (!this.publishReason.trim()) { this.publishError.set('Say why this version is being published.'); return; }
+    if (!v || this.saving()) return;
+    if (!this.publishReason.trim()) {
+      const msg = 'Say why this version is being published.';
+      this.publishError.set(msg);
+      this.toast.error(msg);
+      return;
+    }
     // Publish what is on screen: save first, then publish the saved draft.
     this.save(() => {
-      this.api.publish(v.id, this.applyMode, this.publishReason.trim()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      const mode: PublishApplyMode = (this.editor()?.publish.tenantsOnPublished ?? 0) > 0 && this.canMoveTenants
+        ? this.applyMode
+        : 'NewOnly';
+      this.api.publish(v.id, mode, this.publishReason.trim()).pipe(
+        timeout(25_000),
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe({
         next: message => {
-          this.saving.set(false);
-          this.toast.success(typeof message === 'string' && message ? message : `${v.planName} v${v.version} published.`);
+          this.toast.success(typeof message === 'string' && message ? message : `${this.planName || v.planName} v${v.version} published.`);
           this.entitlements.notifyChanged();
           void this.router.navigate(['/platform/plans']);
         },
         error: err => {
-          this.saving.set(false);
-          this.publishError.set(subscriptionErrorMessage(err, 'The version could not be published.'));
+          const msg = subscriptionErrorMessage(err, 'The version could not be published.');
+          this.publishError.set(msg);
+          this.toast.error(msg);
         }
       });
     });
@@ -497,11 +631,19 @@ export class PlanEditorPage implements OnInit {
 
   deleteDraft(): void {
     const v = this.version();
-    if (!v || !confirm(`Delete draft v${v.version} of ${v.planName}? The published version is not affected.`)) return;
+    if (!v || this.saving() || !confirm(`Delete draft v${v.version} of ${v.planName}? The published version is not affected.`)) return;
     this.saving.set(true);
-    this.api.deleteDraft(v.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.deleteDraft(v.id).pipe(
+      timeout(25_000),
+      finalize(() => this.saving.set(false)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
       next: () => { this.toast.success('Draft deleted.'); void this.router.navigate(['/platform/plans']); },
-      error: err => { this.saving.set(false); this.publishError.set(subscriptionErrorMessage(err, 'The draft could not be deleted.')); }
+      error: err => {
+        const msg = subscriptionErrorMessage(err, 'The draft could not be deleted.');
+        this.publishError.set(msg);
+        this.toast.error(msg);
+      }
     });
   }
 }

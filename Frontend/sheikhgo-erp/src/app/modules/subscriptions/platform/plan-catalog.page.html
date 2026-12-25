@@ -144,37 +144,126 @@
 </div>
 
 @if (newOpen()) {
-  <div class="sgs sgs-backdrop" (mousedown)="$event.target === $event.currentTarget && newOpen.set(false)">
-    <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="New plan">
+  <div class="sgs sgs-backdrop" (mousedown)="onBackdropMouseDown($event)">
+    <div class="sgs-dialog wide" role="dialog" aria-modal="true" aria-label="New plan">
       <div class="head">
         <h2 class="title">New plan</h2>
         <p class="context">Created as a draft. Set its price, modules and limits, then publish it.</p>
       </div>
-      <div class="body">
+      <form class="body" (ngSubmit)="createPlan()" novalidate>
+        <div class="sgs-field">
+          <label for="sgs-new-name">Name *</label>
+          <input id="sgs-new-name" name="newName" class="sgs-input" type="text" maxlength="100"
+                 placeholder="Enter plan name" autocomplete="off"
+                 [class.invalid]="newSubmitted() && !!nameValidationMessage"
+                 [ngModel]="newName" (ngModelChange)="onNameChange($event)" [disabled]="working()" required />
+          @if (newSubmitted() && nameValidationMessage) {
+            <span class="error">{{ nameValidationMessage }}</span>
+          }
+        </div>
+
         <div class="sgs-field-row">
           <div class="sgs-field">
             <label for="sgs-new-code">Code *</label>
-            <input id="sgs-new-code" class="sgs-input" type="text" maxlength="30" placeholder="GROWTH" autocomplete="off" [(ngModel)]="newCode" />
+            <input id="sgs-new-code" name="newCode" class="sgs-input" type="text" maxlength="30"
+                   placeholder="Enter unique uppercase code" autocomplete="off"
+                   style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;letter-spacing:0.02em"
+                   [class.invalid]="newSubmitted() && !!codeValidationMessage"
+                   [ngModel]="newCode" (ngModelChange)="onCodeChange($event)" [disabled]="working()" required />
+            <span class="help">Auto-generated from name, or edit directly (letters, numbers &amp; underscores).</span>
+            @if (newSubmitted() && codeValidationMessage) {
+              <span class="error">{{ codeValidationMessage }}</span>
+            }
           </div>
           <div class="sgs-field">
             <label for="sgs-new-currency">Billing currency *</label>
-            <input id="sgs-new-currency" class="sgs-input" type="text" maxlength="3" placeholder="ISO code" autocomplete="off" [(ngModel)]="newCurrency" />
+            <select id="sgs-new-currency" name="newCurrency" class="sgs-select"
+                    [class.invalid]="newSubmitted() && !!currencyValidationMessage"
+                    [(ngModel)]="newCurrency" (ngModelChange)="newError.set(null)" [disabled]="working()" required>
+              @for (c of currencies; track c.code) {
+                <option [value]="c.code">{{ currencyOptionLabel(c) }}</option>
+              }
+            </select>
+            @if (newSubmitted() && currencyValidationMessage) {
+              <span class="error">{{ currencyValidationMessage }}</span>
+            }
           </div>
         </div>
+
         <div class="sgs-field">
-          <label for="sgs-new-name">Name *</label>
-          <input id="sgs-new-name" class="sgs-input" type="text" maxlength="100" autocomplete="off" [(ngModel)]="newName" />
+          <label for="sgs-new-vertical">Business vertical *</label>
+          <select id="sgs-new-vertical" name="newVertical" class="sgs-select"
+                  [ngModel]="newVertical" (ngModelChange)="onVerticalChange($event)" [disabled]="working()">
+            @for (v of verticals; track v.code) {
+              <option [value]="v.code">{{ v.displayName }}</option>
+            }
+          </select>
+          @if (selectedVerticalDescription) {
+            <span class="help">{{ selectedVerticalDescription }}</span>
+          }
         </div>
+
+        @if (newVertical === 'ENTERPRISE') {
+          <div class="sgs-field">
+            <label>Included verticals *</label>
+            <div class="sgs-checklist" style="display:flex;flex-direction:column;gap:6px">
+              @for (v of composableVerticals; track v.code) {
+                <label style="display:flex;align-items:center;gap:8px;font-weight:400">
+                  <input type="checkbox" [checked]="isIncludedVertical(v.code)"
+                         (change)="toggleIncludedVertical(v.code, $any($event.target).checked)"
+                         [disabled]="working()" />
+                  <span>{{ v.displayName }}</span>
+                  <span class="sgs-caption">— {{ v.description }}</span>
+                </label>
+              }
+            </div>
+            <span class="help">Enterprise composes the modules of every ticked vertical. You can still tweak the module list on the next screen.</span>
+            @if (newSubmitted() && verticalValidationMessage) {
+              <span class="error">{{ verticalValidationMessage }}</span>
+            }
+          </div>
+        }
+
         <div class="sgs-field">
-          <label for="sgs-new-desc">Description</label>
-          <textarea id="sgs-new-desc" class="sgs-textarea" rows="2" maxlength="300" [(ngModel)]="newDescription"></textarea>
+          <label>What's included (preview)</label>
+          @if (previewIncludedModules.length) {
+            <div class="sgs-caption" style="display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px">
+              @for (m of previewIncludedModules; track m) {
+                <span class="sgs-tag good" style="font-weight:500">{{ m }}</span>
+              }
+            </div>
+          } @else {
+            <div class="sgs-muted" style="font-size:12px">No modules yet — pick at least one included vertical above.</div>
+          }
+          @if (previewAddOnModules.length) {
+            <div class="sgs-caption" style="margin-top:8px">Paid add-ons offered:</div>
+            <div class="sgs-caption" style="display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:2px">
+              @for (m of previewAddOnModules; track m) {
+                <span class="sgs-tag warn" style="font-weight:500">{{ m }}</span>
+              }
+            </div>
+          }
+          <span class="help">You can customize every module on the next screen.</span>
         </div>
+
+        <div class="sgs-field">
+          <label for="sgs-new-desc">Description *</label>
+          <textarea id="sgs-new-desc" name="newDescription" class="sgs-textarea" rows="3" maxlength="500"
+                    placeholder="Describe who this plan is for and what it includes"
+                    [class.invalid]="newSubmitted() && !!descriptionValidationMessage"
+                    [(ngModel)]="newDescription" (ngModelChange)="newError.set(null)" [disabled]="working()" required></textarea>
+          @if (newSubmitted() && descriptionValidationMessage) {
+            <span class="error">{{ descriptionValidationMessage }}</span>
+          }
+        </div>
+
         @if (newError()) { <div class="sgs-error" role="alert">{{ newError() }}</div> }
-      </div>
-      <div class="foot">
-        <button type="button" class="sgs-btn" (click)="newOpen.set(false)" [disabled]="working()">Cancel</button>
-        <button type="button" class="sgs-btn primary" (click)="createPlan()" [disabled]="working()">{{ working() ? 'Creating…' : 'Create draft' }}</button>
-      </div>
+
+        <div class="foot" style="padding:12px 0 0;margin-top:4px">
+          <button type="button" class="sgs-btn" (click)="closeNew()" [disabled]="working()">Cancel</button>
+          <button type="submit" class="sgs-btn primary" [disabled]="working()">{{ working() ? 'Creating…' : 'Create draft' }}</button>
+        </div>
+      </form>
     </div>
   </div>
 }
