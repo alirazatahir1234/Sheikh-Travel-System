@@ -181,13 +181,13 @@
             <option *ngFor="let tier of planTiers" [value]="tier">{{ tier }}</option>
           </select>
           <span class="stb-hint">Changing the plan updates license limits and module selection</span>
-          <p class="plan-quota-hint" *ngIf="planDefinitions[summaryPlanName] as planDef">
+          <p class="plan-quota-hint" *ngIf="planHint as planDef">
             {{ planDef.description }}
             · Limits:
-            {{ formatQuota(planDef.quotas.maxUsers) }} users,
-            {{ formatQuota(planDef.quotas.maxVehicles) }} vehicles,
-            {{ formatQuota(planDef.quotas.maxDrivers) }} drivers,
-            {{ formatQuota(planDef.quotas.maxBranches) }} branches
+            {{ formatQuota(planDef.maxUsers) }} users,
+            {{ formatQuota(planDef.maxVehicles) }} vehicles,
+            {{ formatQuota(planDef.maxDrivers) }} drivers,
+            {{ formatQuota(planDef.maxBranches) }} branches
             <span class="plan-price-hint" *ngIf="quote as q">
               · <ng-container *ngIf="q.yearlyExact; else monthlyHint">{{ money(q.yearly / (q.flat ? 1 : q.billedUnits), q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / year</ng-container>
               <ng-template #monthlyHint>{{ money(q.unitPriceMonthly, q.currencyCode) }} {{ q.flat ? 'flat' : 'per vehicle' }} / month</ng-template>

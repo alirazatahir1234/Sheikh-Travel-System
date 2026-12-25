@@ -119,7 +119,8 @@ export class TenantProvisionComponent implements OnInit {
   private takenSlug: string | null = null;
   private readonly slugChecks = new Subject<string>();
 
-  readonly planTiers = TENANT_PLAN_TIERS;
+  /** Live plan names from the catalog; `TENANT_PLAN_TIERS` is used only until the catalog loads or when it fails. */
+  planTiers: string[] = [...TENANT_PLAN_TIERS];
   readonly planDefinitions = PLAN_DEFINITIONS;
   readonly tenantTypes = TENANT_TYPES;
   readonly industryTypes = INDUSTRY_TYPES;
@@ -299,6 +300,24 @@ export class TenantProvisionComponent implements OnInit {
         this.planVersions = (catalog?.plans ?? [])
           .map(plan => plan.current)
           .filter((version): version is PlanVersion => !!version);
+        // Every plan in the catalog is a dropdown option; the hard-coded `TENANT_PLAN_TIERS`
+        // fallback stays only when the catalog could not be read at all.
+        if (this.planVersions.length) {
+          const seen = new Set<string>();
+          const names: string[] = [];
+          for (const v of this.planVersions) {
+            const name = (v.planName ?? '').trim();
+            if (name && !seen.has(name)) { seen.add(name); names.push(name); }
+          }
+          this.planTiers = names;
+          // The initial constructor pass ticked modules from PLAN_DEFINITIONS; re-apply so a live
+          // plan's own `modules` list wins. Also switches to the first live plan if the default
+          // name does not exist in the catalog (e.g. after a Super Admin renamed it).
+          const currentPlan = this.planGroup.get('planName')?.value as string | null;
+          const stillValid = currentPlan && this.findLivePlan(currentPlan);
+          const nextPlan = stillValid ? currentPlan! : this.planVersions[0].planName;
+          this.applyPlan(nextPlan);
+        }
         if (countryCurrencies.size) this.countryCurrencies = countryCurrencies;
         if (countryTimeZones.size) this.countryTimeZones = countryTimeZones;
         this.countries = countries?.length ? countries : [...FALLBACK_COUNTRIES];
@@ -401,6 +420,38 @@ export class TenantProvisionComponent implements OnInit {
 
   get summaryPlanName(): string {
     return this.planGroup.get('planName')?.value ?? 'Enterprise';
+  }
+
+  /**
+   * Hint line below the plan dropdown: description + top limits. Works for both live catalog plans
+   * (e.g. a Super Admin's new "Vehicle Rental") and the legacy four in `PLAN_DEFINITIONS`.
+   */
+  get planHint(): { description: string; maxUsers: number | null; maxVehicles: number | null;
+                    maxDrivers: number | null; maxBranches: number | null } | null {
+    const live = this.findLivePlan(this.summaryPlanName);
+    if (live) {
+      const limits = live.limits ?? [];
+      const n = (key: string) => {
+        const hit = limits.find(l => l.key === key);
+        return hit && hit.value != null ? Number(hit.value) : null;
+      };
+      return {
+        description: live.planDescription?.trim() || live.planName,
+        maxUsers: n('USERS'),
+        maxVehicles: n('VEHICLES'),
+        maxDrivers: n('DRIVERS'),
+        maxBranches: n('BRANCHES')
+      };
+    }
+    const def = PLAN_DEFINITIONS[this.summaryPlanName];
+    if (!def) return null;
+    return {
+      description: def.description,
+      maxUsers: def.quotas.maxUsers ?? null,
+      maxVehicles: def.quotas.maxVehicles ?? null,
+      maxDrivers: def.quotas.maxDrivers ?? null,
+      maxBranches: def.quotas.maxBranches ?? null
+    };
   }
 
   formatQuota(value: number | null | undefined): string {
@@ -567,22 +618,33 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   applyPlan(planName: string): void {
-    const resolved = PLAN_DEFINITIONS[planName] ? planName : 'Enterprise';
-    const def = applyPlanDefaults(resolved);
+    const live = this.findLivePlan(planName);
+    const resolvedName = live?.planName ?? (PLAN_DEFINITIONS[planName] ? planName : 'Enterprise');
+    const planCtrl = this.planGroup.get('planName');
+    if (planCtrl && planCtrl.value !== resolvedName) {
+      planCtrl.setValue(resolvedName, { emitEvent: false });
+    }
     // Keep the licensed device count the admin already entered; plan change only reprices it.
     const currentDevices = parseOptionalPositiveInt(this.planGroup.get('maxGpsDevices')?.value);
-    const planCtrl = this.planGroup.get('planName');
-    if (planCtrl && planCtrl.value !== resolved) {
-      planCtrl.setValue(resolved, { emitEvent: false });
-    }
-    this.planGroup.patchValue({
-      maxUsers: parseOptionalPositiveInt(def.quotas.maxUsers),
-      maxVehicles: parseOptionalPositiveInt(def.quotas.maxVehicles),
-      maxDrivers: parseOptionalPositiveInt(def.quotas.maxDrivers),
-      maxBranches: parseOptionalPositiveInt(def.quotas.maxBranches),
-      maxGpsDevices: currentDevices ?? parseOptionalPositiveInt(def.quotas.maxGpsDevices) ?? 1,
-      moduleCodes: [...def.moduleCodes]
-    }, { emitEvent: false });
+
+    const liveLimits = live?.limits ?? [];
+    const liveModules = live?.modules ?? [];
+    const liveLimit = (key: string): number | null => {
+      const hit = liveLimits.find(l => l.key === key);
+      return hit && hit.value != null ? parseOptionalPositiveInt(hit.value) : null;
+    };
+    // The legacy defaults fill any gap (a stub, or a draft without modules yet, must not clear the form).
+    const def = applyPlanDefaults(PLAN_DEFINITIONS[resolvedName] ? resolvedName : 'Enterprise');
+    const q = def.quotas;
+    const patch: Partial<Record<string, number | string[] | null>> = {
+      maxUsers: liveLimit('USERS') ?? parseOptionalPositiveInt(q.maxUsers),
+      maxVehicles: liveLimit('VEHICLES') ?? parseOptionalPositiveInt(q.maxVehicles),
+      maxDrivers: liveLimit('DRIVERS') ?? parseOptionalPositiveInt(q.maxDrivers),
+      maxBranches: liveLimit('BRANCHES') ?? parseOptionalPositiveInt(q.maxBranches),
+      maxGpsDevices: currentDevices ?? liveLimit('GPS_DEVICES') ?? parseOptionalPositiveInt(q.maxGpsDevices) ?? 1,
+      moduleCodes: liveModules.length ? [...liveModules] : [...def.moduleCodes]
+    };
+    this.planGroup.patchValue(patch, { emitEvent: false });
     this.keepOfferedCycle();
     this.planGroup.markAsDirty();
   }
@@ -591,18 +653,22 @@ export class TenantProvisionComponent implements OnInit {
     return this.moduleIcons[code] ?? 'extension';
   }
 
-  isCoreModule(code: string): boolean {
-    return (code || '').toUpperCase() === 'GPS';
+  /**
+   * No product module is mandatory on this screen — the plan's own module list is what ticks the boxes.
+   * `Platform` band shell modules (DASHBOARD, ACCESS) are always on via the catalog itself and need no
+   * UI lock here. Kept as a method so templates reading it keep rendering.
+   */
+  isCoreModule(_code: string): boolean {
+    return false;
   }
 
   isModuleSelected(code: string): boolean {
-    if (this.isCoreModule(code)) return true;
     const selected = this.planGroup.get('moduleCodes')?.value as string[] | null;
     return selected?.includes(code) ?? false;
   }
 
   toggleModule(code: string): void {
-    if (this.isCoreModule(code) || this.isModuleLocked(code)) return;
+    if (this.isModuleLocked(code)) return;
     const ctrl = this.planGroup.get('moduleCodes');
     const current = [...(ctrl?.value as string[] ?? [])];
     let next = current.includes(code)
@@ -610,15 +676,26 @@ export class TenantProvisionComponent implements OnInit {
       : [...new Set([...current, code])];
     if (code.toUpperCase() === ALERTS_MODULE_CODE) {
       // The alert types go with Fleet Alerts: off takes them all off, on brings back the plan's own.
-      const planAlertTypes = applyPlanDefaults(this.summaryPlanName).moduleCodes.filter(isAlertTypeModule);
+      const planAlertTypes = this.planModuleCodes(this.summaryPlanName).filter(isAlertTypeModule);
       next = next.filter(c => !isAlertTypeModule(c));
       if (!current.includes(code)) next = [...next, ...planAlertTypes];
     }
-    if (!next.some(c => c.toUpperCase() === 'GPS')) {
-      next.push('GPS');
-    }
     ctrl?.setValue(next);
     ctrl?.markAsTouched();
+  }
+
+  /** Modules the chosen plan ships with: live catalog first, legacy `PLAN_DEFINITIONS` as a fallback. */
+  private planModuleCodes(planName: string): string[] {
+    const version = this.findLivePlan(planName);
+    if (version && version.modules?.length) return [...version.modules];
+    return applyPlanDefaults(PLAN_DEFINITIONS[planName] ? planName : 'Enterprise').moduleCodes;
+  }
+
+  private findLivePlan(planName: string | null | undefined): PlanVersion | null {
+    if (!planName) return null;
+    const key = String(planName).trim().toUpperCase();
+    return this.planVersions.find(v =>
+      (v.planName || '').toUpperCase() === key || (v.planCode || '').toUpperCase() === key) ?? null;
   }
 
   validateConfiguration(announceValid = true): boolean {
