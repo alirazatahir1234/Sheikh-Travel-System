@@ -217,7 +217,7 @@
                      (closed)="closeRequest.set(null)" (confirmed)="confirmCloseRequest($event)" />
 }
 @if (assignOpen()) {
-  <div class="sgs sgs-backdrop" (mousedown)="$event.target === $event.currentTarget && assignOpen.set(false)">
+  <div class="sgs sgs-backdrop" (click)="$event.target === $event.currentTarget && assignOpen.set(false)">
     <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="Assign plan">
       <div class="head"><h2 class="title">Assign plan</h2><p class="context">Choose the company; the next step shows what the change costs.</p></div>
       <div class="body">
