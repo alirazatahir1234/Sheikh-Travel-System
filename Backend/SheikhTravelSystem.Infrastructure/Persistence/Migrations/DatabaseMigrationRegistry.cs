@@ -249,6 +249,10 @@ public static class DatabaseMigrationRegistry
             M("ModuleAssignmentPermissionCleanupMigration", ModuleAssignmentPermissionCleanupMigration.ApplyAsync),
             // Pins GPS to every existing company, then GPS stops being forced on everyone (modules sold separately).
             M("ModuleSeparationMigration", ModuleSeparationMigration.ApplyAsync),
+            // Multi-vertical plan catalog: nullable VerticalCode / IncludedVerticalsJson on plan
+            // versions, Band / OwningVerticalCode on Modules, plus a non-destructive backfill of
+            // the four seeded plans and the known module codes.
+            M("MultiVerticalPlanCatalogMigration", MultiVerticalPlanCatalogMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];
