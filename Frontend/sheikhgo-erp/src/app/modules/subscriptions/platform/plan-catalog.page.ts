@@ -1,24 +1,38 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { finalize, timeout } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import {
-  PlanCard, PlanCatalog, PlanLimit, PlanVersion, PlanVersionDraft, SUBSCRIPTION_PERMISSIONS
+  BILLING_CURRENCIES, PlanCard, PlanCatalog, PlanLimit, PlanVersion, PlanVersionDraft, SUBSCRIPTION_PERMISSIONS
 } from '../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { formatMoney, formatNumber, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
+import { currencyLabel } from '../../../core/utils/currency-label';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { SubscriptionsNavComponent } from './subscriptions-nav.component';
+// MULTI_VERTICAL_BACKEND_PENDING(B.3): replace this client constant with a call to
+// `SubscriptionApiService.getVerticals()` once the `/verticals` endpoint lands. The client
+// catalog stays as a fallback for offline / failed-call cases.
 import {
-  ReasonDialogComponent, ReasonDialogConfig, ReasonDialogResult
-} from '../dialogs/reason-dialog.component';
+  ENTERPRISE_VERTICAL,
+  findVertical,
+  FLEET_TRACKING_VERTICAL,
+  PlanVertical,
+  PlanVerticalCode,
+  PLAN_VERTICAL_CATALOG,
+  resolveAddOnModules,
+  resolveIncludedModules
+} from '../../../core/subscription/plan-vertical-catalog';
+
+const REQUEST_TIMEOUT_MS = 25_000;
 
 /** S2 — plans as cards (one per plan, older versions below) and the module matrix. */
 @Component({
   selector: 'app-plan-catalog-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, SubscriptionsNavComponent, ReasonDialogComponent],
+  imports: [FormsModule, RouterLink, SubscriptionsNavComponent],
   templateUrl: './plan-catalog.page.html'
 })
 export class PlanCatalogPage implements OnInit {
@@ -35,15 +49,71 @@ export class PlanCatalogPage implements OnInit {
   readonly showOlder = signal(false);
 
   readonly canManage = this.auth.hasPermission(SUBSCRIPTION_PERMISSIONS.plansManage);
+  readonly currencies = BILLING_CURRENCIES;
+  readonly verticals: readonly PlanVertical[] = PLAN_VERTICAL_CATALOG;
 
   // "+ New plan"
   readonly newOpen = signal(false);
+  readonly newSubmitted = signal(false);
   readonly newError = signal<string | null>(null);
   newCode = '';
   newName = '';
   newDescription = '';
-  newCurrency = '';
-  private codeManuallyEdited = false;
+  newCurrency = BILLING_CURRENCIES[0].code;
+  newVertical: PlanVerticalCode = FLEET_TRACKING_VERTICAL;
+  // Only consulted when newVertical === 'ENTERPRISE'. Starts empty — the Super Admin ticks the sub-verticals.
+  newIncludedVerticals: PlanVerticalCode[] = [];
+  codeManuallyEdited = false;
+
+  /** Non-Enterprise verticals offered as composable children when newVertical === 'ENTERPRISE'. */
+  readonly composableVerticals: readonly PlanVertical[] = PLAN_VERTICAL_CATALOG.filter(
+    v => v.code !== ENTERPRISE_VERTICAL
+  );
+
+  /** The verticals the New Plan draft currently resolves to (self for non-Enterprise, selected list for Enterprise). */
+  private resolvedIncludedVerticals(): readonly PlanVerticalCode[] {
+    return this.newVertical === ENTERPRISE_VERTICAL
+      ? this.newIncludedVerticals
+      : [this.newVertical];
+  }
+
+  /** Preview: modules a fresh draft for the chosen vertical ships with. */
+  get previewIncludedModules(): readonly string[] {
+    return resolveIncludedModules(this.newVertical, this.newIncludedVerticals);
+  }
+
+  /** Preview: paid add-on modules offered on the chosen vertical. */
+  get previewAddOnModules(): readonly string[] {
+    return resolveAddOnModules(this.newVertical, this.newIncludedVerticals);
+  }
+
+  /** Short human description of the chosen vertical (for the New Plan modal). */
+  get selectedVerticalDescription(): string {
+    const v = findVertical(this.newVertical);
+    return v?.description ?? '';
+  }
+
+  isIncludedVertical(code: PlanVerticalCode): boolean {
+    return this.newIncludedVerticals.includes(code);
+  }
+
+  toggleIncludedVertical(code: PlanVerticalCode, checked: boolean): void {
+    if (checked && !this.newIncludedVerticals.includes(code)) {
+      this.newIncludedVerticals = [...this.newIncludedVerticals, code];
+    } else if (!checked) {
+      this.newIncludedVerticals = this.newIncludedVerticals.filter(c => c !== code);
+    }
+    this.newError.set(null);
+  }
+
+  onVerticalChange(code: PlanVerticalCode): void {
+    this.newVertical = code;
+    // Reset Enterprise sub-selection when switching away.
+    if (code !== ENTERPRISE_VERTICAL) {
+      this.newIncludedVerticals = [];
+    }
+    this.newError.set(null);
+  }
 
   readonly livePlans = computed(() => (this.catalog()?.plans ?? []).filter(p => !p.isArchived));
   readonly archivedPlans = computed(() => (this.catalog()?.plans ?? []).filter(p => p.isArchived));
@@ -71,10 +141,18 @@ export class PlanCatalogPage implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.getCatalog().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: catalog => { this.catalog.set(catalog); this.loading.set(false); },
-      error: err => { this.loading.set(false); this.error.set(subscriptionErrorMessage(err, 'The plan catalog could not be loaded.')); }
+    this.api.getCatalog().pipe(
+      timeout(REQUEST_TIMEOUT_MS),
+      finalize(() => this.loading.set(false)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: catalog => { this.catalog.set(catalog); },
+      error: err => { this.error.set(subscriptionErrorMessage(err, 'The plan catalog could not be loaded.')); }
     });
+  }
+
+  currencyOptionLabel(c: { code: string; name: string }): string {
+    return `${currencyLabel(c.code)} — ${c.name}`;
   }
 
   /** "Rs. 17,000 / year" for a plan with its own yearly price (SG-47), else the monthly price. */
@@ -85,7 +163,7 @@ export class PlanCatalogPage implements OnInit {
   }
 
   priceNote(v: PlanVersion): string {
-    const parts = [v.pricingModel === 'Flat' ? 'per company' : `min. ${v.minUnits} vehicle${v.minUnits === 1 ? '' : 's'}`];
+    const parts = [`min. ${v.minUnits} vehicle${v.minUnits === 1 ? '' : 's'}`];
     const exactYearly = v.offerYearly && (v.priceYearly ?? 0) > 0;
     if (v.offerYearly && !exactYearly) {
       const yearly = v.unitPriceMonthly * 12 * (1 - v.yearlyDiscountPct / 100);
@@ -134,111 +212,166 @@ export class PlanCatalogPage implements OnInit {
       return;
     }
     this.working.set(true);
-    this.api.createDraft(card.planCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: id => { this.working.set(false); void this.router.navigate(['/platform/plans/versions', id]); },
-      error: err => { this.working.set(false); this.toast.error(subscriptionErrorMessage(err, 'A draft could not be started.')); }
+    this.api.createDraft(card.planCode).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
+      finalize(() => this.working.set(false)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: id => { void this.router.navigate(['/platform/plans/versions', id]); },
+      error: err => { this.toast.error(subscriptionErrorMessage(err, 'A draft could not be started.')); }
     });
   }
 
-  // ── Reason dialog for archive / restore ──────────────────────────────
-  readonly reasonTarget = signal<PlanCard | null>(null);
-  readonly reasonAction = signal<'archive' | 'restore'>('archive');
-  readonly reasonBusy = signal(false);
-  readonly reasonError = signal<string | null>(null);
-
-  readonly reasonConfig = computed<ReasonDialogConfig | null>(() => {
-    const card = this.reasonTarget();
-    if (!card) return null;
-    const isArchive = this.reasonAction() === 'archive';
-    return {
-      title: `${isArchive ? 'Archive' : 'Restore'} ${card.planName}`,
-      context: isArchive
-        ? 'It can no longer be assigned to new companies. Companies already on it keep it.'
-        : 'Its last published version becomes assignable again.',
-      confirmLabel: isArchive ? 'Archive' : 'Restore',
-      danger: isArchive,
-      reasonRequired: true,
-      reasonPlaceholder: 'Why is this plan being ' + (isArchive ? 'archived' : 'restored') + '?'
-    };
-  });
-
   archive(card: PlanCard): void {
-    this.reasonAction.set('archive');
-    this.reasonError.set(null);
-    this.reasonTarget.set(card);
+    if (!confirm(`Archive ${card.planName}? It can no longer be assigned; companies on it keep it.`)) return;
+    this.working.set(true);
+    this.api.archivePlan(card.planCode).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
+      finalize(() => this.working.set(false)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => { this.toast.success(`${card.planName} archived.`); this.load(); },
+      error: err => { this.toast.error(subscriptionErrorMessage(err, 'The plan could not be archived.')); }
+    });
   }
 
   /** Brings an archived plan back; its last published version becomes assignable again. */
   restore(card: PlanCard): void {
-    this.reasonAction.set('restore');
-    this.reasonError.set(null);
-    this.reasonTarget.set(card);
+    this.working.set(true);
+    this.api.restorePlan(card.planCode).pipe(
+      timeout(REQUEST_TIMEOUT_MS),
+      finalize(() => this.working.set(false)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => { this.toast.success(`${card.planName} restored. It can be assigned again.`); this.load(); },
+      error: err => { this.toast.error(subscriptionErrorMessage(err, 'The plan could not be restored.')); }
+    });
   }
 
-  confirmReason(result: ReasonDialogResult): void {
-    const card = this.reasonTarget();
-    if (!card) return;
-    this.reasonBusy.set(true);
-    this.reasonError.set(null);
-    const action = this.reasonAction();
-    const call = action === 'archive'
-      ? this.api.archivePlan(card.planCode, result.reason)
-      : this.api.restorePlan(card.planCode, result.reason);
-    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.reasonBusy.set(false);
-        this.reasonTarget.set(null);
-        this.toast.success(`${card.planName} ${action === 'archive' ? 'archived' : 'restored'}.`);
-        this.load();
-      },
-      error: err => {
-        this.reasonBusy.set(false);
-        this.reasonError.set(subscriptionErrorMessage(err, `The plan could not be ${action === 'archive' ? 'archived' : 'restored'}.`));
-      }
-    });
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.newOpen() && !this.working()) {
+      this.newOpen.set(false);
+    }
   }
 
   openNew(): void {
     this.newCode = '';
     this.newName = '';
     this.newDescription = '';
+    this.newCurrency = this.livePlans().find(p => p.current)?.current?.currencyCode ?? BILLING_CURRENCIES[0].code;
+    this.newVertical = FLEET_TRACKING_VERTICAL;
+    this.newIncludedVerticals = [];
     this.codeManuallyEdited = false;
-    // The currency other plans bill in is the likely choice; it is shown and can be changed.
-    this.newCurrency = this.livePlans().find(p => p.current)?.current?.currencyCode ?? '';
+    this.newSubmitted.set(false);
     this.newError.set(null);
     this.newOpen.set(true);
   }
 
-  onNewNameChange(name: string): void {
-    this.newName = name;
+  closeNew(): void {
+    if (this.working()) return;
+    this.newOpen.set(false);
+  }
+
+  onBackdropMouseDown(ev: MouseEvent): void {
+    if (ev.target === ev.currentTarget) this.closeNew();
+  }
+
+  onNameChange(value: string): void {
+    this.newName = value;
+    this.newError.set(null);
     if (!this.codeManuallyEdited) {
-      this.newCode = this.formatPlanCode(name);
+      this.newCode = this.deriveCodeFromName(value);
     }
-    if (this.newError()) this.newError.set(null);
   }
 
-  onNewCodeChange(code: string): void {
-    this.newCode = code;
-    this.codeManuallyEdited = code.trim().length > 0;
-    if (this.newError()) this.newError.set(null);
+  onCodeChange(value: string): void {
+    this.codeManuallyEdited = value.trim().length > 0;
+    this.newCode = value.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    this.newError.set(null);
   }
 
-  private formatPlanCode(raw: string): string {
-    return raw
+  private deriveCodeFromName(name: string): string {
+    const cleaned = name
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
+      .replace(/^[^A-Z]+/, '')
+      .replace(/_+/g, '_')
+      .replace(/_$/, '')
       .slice(0, 30);
+    return cleaned;
+  }
+
+  private normalizedCode(): string {
+    return this.newCode
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '');
+  }
+
+  get codeValidationMessage(): string | null {
+    const code = this.normalizedCode();
+    if (!code) return 'Plan code is required.';
+    if (!/^[A-Z][A-Z0-9_]{1,29}$/.test(code)) {
+      return 'Code must be 2–30 characters (letters, numbers or underscores) starting with a letter.';
+    }
+    const existing = (this.catalog()?.plans ?? []).some(p => p.planCode.toUpperCase() === code);
+    if (existing) return `A plan with code ${code} already exists.`;
+    return null;
+  }
+
+  get nameValidationMessage(): string | null {
+    return this.newName.trim() ? null : 'Plan name is required.';
+  }
+
+  get currencyValidationMessage(): string | null {
+    const c = this.newCurrency.trim().toUpperCase();
+    return /^[A-Z]{3}$/.test(c) ? null : 'Select a billing currency.';
+  }
+
+  get descriptionValidationMessage(): string | null {
+    return this.newDescription.trim() ? null : 'Plan description is required.';
+  }
+
+  get verticalValidationMessage(): string | null {
+    if (this.newVertical === ENTERPRISE_VERTICAL && this.newIncludedVerticals.length === 0) {
+      return 'Pick at least one included vertical for the Enterprise plan.';
+    }
+    return null;
   }
 
   createPlan(): void {
-    const code = this.formatPlanCode(this.newCode || this.newName);
+    if (this.working()) return;
+    this.newSubmitted.set(true);
+    const codeErr = this.codeValidationMessage;
+    const nameErr = this.nameValidationMessage;
+    const currErr = this.currencyValidationMessage;
+    const descErr = this.descriptionValidationMessage;
+    const vertErr = this.verticalValidationMessage;
+
+    if (codeErr || nameErr || currErr || descErr || vertErr) {
+      this.newError.set([nameErr, codeErr, currErr, descErr, vertErr].filter(Boolean).join(' '));
+      return;
+    }
+
+    const code = this.normalizedCode();
     const currency = this.newCurrency.trim().toUpperCase();
-    if (!code || !this.newName.trim()) { this.newError.set('A code and a name are required.'); return; }
-    if (!/^[A-Z]{3}$/.test(currency)) { this.newError.set('Enter the billing currency as a three-letter code, for example PKR.'); return; }
+    const verticalCode = this.newVertical;
+    const includedVerticals = this.resolvedIncludedVerticals();
+    const resolvedIncluded = resolveIncludedModules(verticalCode, includedVerticals);
+    const resolvedAddOns = resolveAddOnModules(verticalCode, includedVerticals);
+    // Guard against a draft created before the catalog finished loading — only tick a module
+    // the live backend catalog knows about. Fallback to the resolved list when the catalog is empty
+    // (first-load race, or a fresh test tenant with no modules seeded yet).
+    const assignable = new Set((this.catalog()?.moduleOptions ?? []).map(m => m.code.toUpperCase()));
+    const filterValid = (codes: readonly string[]): string[] =>
+      assignable.size > 0 ? [...codes].filter(c => assignable.has(c.toUpperCase())) : [...codes];
 
     const template = this.livePlans().find(p => p.current)?.current;
+    const includedModules = filterValid(resolvedIncluded);
     const draft: PlanVersionDraft = {
       pricingModel: 'PerUnit',
       currencyCode: currency,
@@ -258,27 +391,40 @@ export class PlanCatalogPage implements OnInit {
       suspendedIngestDays: template?.suspendedIngestDays ?? 30,
       retentionDays: template?.retentionDays ?? 90,
       reminderDays: template?.reminderDays ?? [-7, -3, 0],
-      planGroup: template?.planGroup ?? 'Standard',
+      // planGroup stays the legacy free-text label; backend (B.4) will prefer `verticalCode` and
+      // keep `planGroup` as a derived display field for pre-B.4 clients.
+      planGroup: verticalCode,
       allowSelfUpgrade: false,
       allowSelfDowngrade: false,
       changeNotes: null,
-      // The API adds the core modules every plan has.
-      modules: ['DASHBOARD'],
-      addOnModules: [],
-      limits: []
+      modules: includedModules.length ? includedModules : ['DASHBOARD'],
+      addOnModules: filterValid(resolvedAddOns),
+      limits: [],
+      // MULTI_VERTICAL_BACKEND_PENDING(B.4): backend will persist these columns;
+      // today's API ignores unknown fields so this is safe to send.
+      verticalCode,
+      includedVerticals: verticalCode === ENTERPRISE_VERTICAL ? [...includedVerticals] : null
     };
 
     this.working.set(true);
     this.newError.set(null);
-    this.api.createPlan(code, this.newName.trim(), this.newDescription.trim() || null, draft)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.api.createPlan(code, this.newName.trim(), this.newDescription.trim(), draft)
+      .pipe(
+        timeout(REQUEST_TIMEOUT_MS),
+        finalize(() => this.working.set(false)),
+        takeUntilDestroyed(this.destroyRef)
+      )
       .subscribe({
         next: id => {
-          this.working.set(false);
           this.newOpen.set(false);
+          this.toast.success('Plan draft created. Configure pricing and publish when ready.');
           void this.router.navigate(['/platform/plans/versions', id]);
         },
-        error: err => { this.working.set(false); this.newError.set(subscriptionErrorMessage(err, 'The plan could not be created.')); }
+        error: err => {
+          const msg = subscriptionErrorMessage(err, 'The plan could not be created.');
+          this.newError.set(msg);
+          this.toast.error(msg);
+        }
       });
   }
 }

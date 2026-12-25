@@ -507,7 +507,35 @@ export type PlanVersionDraft = Pick<PlanVersion,
   | 'offerMonthly' | 'offerQuarterly' | 'offerYearly' | 'minUnits' | 'setupFee' | 'trialDays'
   | 'invoiceLeadDays' | 'paymentTermsDays' | 'graceDays' | 'restrictDays' | 'suspendedIngestDays'
   | 'retentionDays' | 'reminderDays' | 'planGroup' | 'allowSelfUpgrade' | 'allowSelfDowngrade'
-  | 'changeNotes' | 'modules' | 'addOnModules' | 'addOnPrices' | 'priceIsPlaceholder' | 'limits'>;
+  | 'changeNotes' | 'modules' | 'addOnModules' | 'addOnPrices' | 'priceIsPlaceholder' | 'limits'> & {
+  planName?: string | null;
+  planDescription?: string | null;
+  // MULTI_VERTICAL_BACKEND_PENDING(B.4): wire-only; the server ignores these until the
+  // entitlement wiring lands. Kept on the DTO so the ERP stops carrying them in an `any` cast.
+  verticalCode?: string | null;
+  includedVerticals?: readonly string[] | null;
+};
+
+export const BILLING_CURRENCIES: readonly { code: string; name: string }[] = [
+  { code: 'PKR', name: 'Pakistani Rupee' },
+  { code: 'USD', name: 'US Dollar' },
+  { code: 'AED', name: 'UAE Dirham' },
+  { code: 'SAR', name: 'Saudi Riyal' },
+  { code: 'GBP', name: 'British Pound' },
+  { code: 'EUR', name: 'Euro' },
+  { code: 'QAR', name: 'Qatari Riyal' },
+  { code: 'OMR', name: 'Omani Rial' },
+  { code: 'KWD', name: 'Kuwaiti Dinar' },
+  { code: 'BHD', name: 'Bahraini Dinar' }
+];
+
+export const PLAN_GROUPS: readonly { code: string; label: string }[] = [
+  { code: 'Standard', label: 'Standard' },
+  { code: 'Rental', label: 'Vehicle Rental' },
+  { code: 'Fleet', label: 'Fleet & GPS' },
+  { code: 'Travel', label: 'Travel & Dispatch' },
+  { code: 'Enterprise', label: 'Enterprise' }
+];
 
 export interface PlanCard {
   planCode: string;
