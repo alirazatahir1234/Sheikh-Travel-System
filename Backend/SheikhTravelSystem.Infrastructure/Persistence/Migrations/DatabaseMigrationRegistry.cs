@@ -241,6 +241,11 @@ public static class DatabaseMigrationRegistry
             M("VehicleOdometerTrackingMigration", VehicleOdometerTrackingMigration.ApplyAsync),
             M("GpsTrackerSimAlertSystemMigration", GpsTrackerSimAlertSystemMigration.ApplyAsync),
             M("TrackerBatteryReportIntervalMigration", TrackerBatteryReportIntervalMigration.ApplyAsync),
+            M("VehicleRentalPlanAndSidebarMigration", VehicleRentalPlanAndSidebarMigration.ApplyAsync),
+            // Multi-vertical plan catalog: nullable VerticalCode / IncludedVerticalsJson on plan
+            // versions, Band / OwningVerticalCode on Modules, plus a non-destructive backfill of
+            // the four seeded plans and the known module codes.
+            M("MultiVerticalPlanCatalogMigration", MultiVerticalPlanCatalogMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
         ];
