@@ -5,7 +5,7 @@
     "changeOrigin": true,
     "logLevel": "warn"
   },
-  "/t": {
+  "/t/": {
     "target": "http://127.0.0.1:5082",
     "secure": false,
     "changeOrigin": true,
