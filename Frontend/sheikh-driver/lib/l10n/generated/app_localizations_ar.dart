@@ -2538,6 +2538,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get last7Days => 'Last 7 days';
 
   @override
+  String get last30Days => 'Last 30 days';
+
+  @override
+  String get allTime => 'All time';
+
+  @override
+  String get todayLabel => 'Today';
+
+  @override
   String pkrThisWeek(Object p0) {
     return 'PKR $p0 this week';
   }
