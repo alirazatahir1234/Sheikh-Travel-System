@@ -158,8 +158,8 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
 
   private renderRevenue(): void {
     const el = this.revenueCanvasRef?.nativeElement;
-    if (!el) return;
     this.revenueChart?.destroy();
+    if (!el) return;
     const primary = this.primaryColor();
     const labels = this.revenueLabels.length ? this.revenueLabels : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     // Never invent day-level revenue — zeros are a valid empty week.
@@ -210,6 +210,8 @@ export class DashboardAnalyticsComponent implements AfterViewInit, OnChanges, On
           x: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#64748B' } },
           y: {
             beginAtZero: true,
+            // Money axis: whole numbers only, and a floor so a small week doesn't render 0–1 decimals.
+            suggestedMax: Math.max(1000, Math.ceil(Math.max(...values) * 1.2)),
             grid: { color: 'rgba(148, 163, 184, 0.25)' },
             ticks: {
               ...WHOLE_NUMBER_TICKS,

@@ -29,7 +29,10 @@ export interface StatTile {
   suffix?: string;
   /** e.g. "+12.4%" */
   trend?: string;
+  /** true = good (green), false = bad (red), unset = neutral (grey). */
   trendUp?: boolean;
+  /** Overrides the arrow, e.g. 'check' for an "all clear" state. */
+  trendIcon?: string;
   /** e.g. "vs last week" */
   trendDetail?: string;
   /** Mini sparkline values (normalized 0–100 internally). */
