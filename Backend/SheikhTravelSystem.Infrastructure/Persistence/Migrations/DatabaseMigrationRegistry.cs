@@ -251,6 +251,8 @@ public static class DatabaseMigrationRegistry
             M("ModuleSeparationMigration", ModuleSeparationMigration.ApplyAsync),
             // After every schema migration: closes assignments left open twice / on deleted vehicles (fleet-v2 QA).
             M("FleetAssignmentRepairMigration", FleetAssignmentRepairMigration.ApplyAsync),
+            // Grant Customer.View/Create/Update to existing tenants' FLEET_MANAGER role.
+            M("FleetManagerCustomerPermissionsMigration", FleetManagerCustomerPermissionsMigration.ApplyAsync),
         ];
     }
 }
