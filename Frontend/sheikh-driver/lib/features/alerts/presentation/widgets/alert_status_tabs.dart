@@ -18,11 +18,8 @@ class AlertStatusTabs extends StatelessWidget {
   });
 
   final FleetAlertStatusTab selected;
-
-  /// Already-formatted counts (e.g. "1", or "50+" when more pages remain).
-  /// Null on the tab that is not open — its total is not loaded.
-  final String? activeCount;
-  final String? resolvedCount;
+  final int? activeCount;
+  final int? resolvedCount;
   final ValueChanged<FleetAlertStatusTab> onChanged;
 
   /// What window the counts cover, e.g. "Today" — without it a small number

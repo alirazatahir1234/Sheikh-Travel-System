@@ -867,3 +867,15 @@ List<({String label, DateTime at, AlertDisplaySeverity severity})>
   nodes.sort((a, b) => a.at.compareTo(b.at));
   return nodes;
 }
+
+/// What date window the Alerts feed is showing, for the line under the
+/// Active / Resolved tabs. The feed is fetched per window, so "Active (1)"
+/// without this reads as "one alert ever".
+String alertDateScopeLabel(String datePreset) => switch (datePreset) {
+      'today' => 'Today',
+      'yesterday' => 'Yesterday',
+      'last7' => 'Last 7 days',
+      'last30' => 'Last 30 days',
+      'all' => 'All time',
+      _ => '',
+    };
