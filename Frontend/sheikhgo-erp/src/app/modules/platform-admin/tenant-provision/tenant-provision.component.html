@@ -99,12 +99,8 @@
             <span class="profile-hint profile-hint--spacer" aria-hidden="true">&nbsp;</span>
           </div>
 
-          <ui-select
-            class="profile-select"
-            label="Tenant Type"
-            formControlName="tenantType"
-            [options]="tenantTypeOptions"
-            placeholder="Select tenant type" />
+          <!-- Tenant Type kept as a hidden FormControl: the payload field still carries the
+               default so the API contract is unchanged. Industry Type is what admins pick now. -->
 
           <ui-select
             class="profile-select"
@@ -530,6 +526,7 @@
             <div class="toggle-row__controls">
               <input *ngIf="securityGroup.get('enforcePasswordExpiry')?.value"
                 class="stb-input inline-num" type="number" formControlName="passwordExpiryDays"
+                placeholder="e.g. 30"
                 aria-label="Password expiry days" />
               <span class="unit" *ngIf="securityGroup.get('enforcePasswordExpiry')?.value">days</span>
               <mat-slide-toggle formControlName="enforcePasswordExpiry"></mat-slide-toggle>
@@ -540,6 +537,7 @@
             <div class="toggle-row__controls">
               <input *ngIf="securityGroup.get('enforceSessionTimeout')?.value"
                 class="stb-input inline-num" type="number" formControlName="sessionTimeoutMinutes"
+                placeholder="e.g. 15"
                 aria-label="Session timeout minutes" />
               <span class="unit" *ngIf="securityGroup.get('enforceSessionTimeout')?.value">min</span>
               <mat-slide-toggle formControlName="enforceSessionTimeout"></mat-slide-toggle>
@@ -548,7 +546,13 @@
         </div>
         <p class="section-label">Compliance Protocols</p>
         <div class="toggle-grid">
-          <div class="toggle-row"><div><strong>GDPR Compliance Enabled</strong></div><mat-slide-toggle formControlName="isGdprEnabled"></mat-slide-toggle></div>
+          <div class="toggle-row">
+            <div>
+              <strong>GDPR Compliance Enabled</strong>
+              <p>{{ gdprHint }}</p>
+            </div>
+            <mat-slide-toggle formControlName="isGdprEnabled"></mat-slide-toggle>
+          </div>
           <div class="toggle-row toggle-row--fixed" id="audit-always-on">
             <div><strong>Audit Logging (7 Years)</strong><p>Every change is recorded. This cannot be switched off.</p></div>
             <span class="always-on"><mat-icon>lock</mat-icon> Always on</span>
@@ -567,12 +571,9 @@
             <label for="org-head-office">Head Office Name</label>
             <input id="org-head-office" class="stb-input" type="text" formControlName="headOfficeName" (keydown)="blockOrgNameKey($event)" />
             <span class="stb-error" *ngIf="organizationGroup.get('headOfficeName')?.hasError('lettersOnly') && organizationGroup.get('headOfficeName')?.touched">Letters only, no numbers</span>
+            <span class="profile-hint">The first branch is created with this name.</span>
           </div>
-          <div class="stb-field">
-            <label for="org-default-branch">Default Branch</label>
-            <input id="org-default-branch" class="stb-input" type="text" formControlName="defaultBranchName" (keydown)="blockOrgNameKey($event)" />
-            <span class="stb-error" *ngIf="organizationGroup.get('defaultBranchName')?.hasError('lettersOnly') && organizationGroup.get('defaultBranchName')?.touched">Letters only, no numbers</span>
-          </div>
+          <!-- Default Branch input removed: its name is derived from Head Office in buildPayload(). -->
         </div>
         <div class="stb-field stb-field--full">
           <label for="org-departments">Department Structure</label>
@@ -627,7 +628,13 @@
               inputmode="email"
               formControlName="billingEmail"
               placeholder="billing@example.com"
-              autocomplete="email" />
+              autocomplete="email"
+              [attr.readonly]="billingEmailSameAsAdmin ? '' : null" />
+            <mat-checkbox class="profile-hint billing-same-as-admin"
+              [checked]="billingEmailSameAsAdmin"
+              (change)="setBillingEmailSameAsAdmin($event.checked)">
+              Same as admin email
+            </mat-checkbox>
             <span
               class="stb-error"
               *ngIf="billingGroup.get('billingEmail')?.hasError('email') && billingGroup.get('billingEmail')?.touched">

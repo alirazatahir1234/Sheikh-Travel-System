@@ -126,6 +126,8 @@ export class TenantProvisionComponent implements OnInit {
   alertTypesOpen = false;
   hideAdminPassword = true;
   slugState: SlugState = 'idle';
+  /** B6: live-link billing email to admin email while this is on. Off by default. */
+  billingEmailSameAsAdmin = false;
   readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
   /** The last slug the API reported as in use; the slug field is invalid while it still holds it. */
   private takenSlug: string | null = null;
@@ -246,7 +248,8 @@ export class TenantProvisionComponent implements OnInit {
       }),
       organization: this.fb.group({
         headOfficeName: ['Head Office', orgNameValidator()],
-        defaultBranchName: ['Main Operations Center', orgNameValidator()],
+        // B4: Default Branch is derived from Head Office in buildPayload() when this is empty.
+        defaultBranchName: ['', orgNameValidator()],
         defaultDepartments: ['Operations,Finance,Fleet,HR', orgNameListValidator()],
         generateOrganizationStructure: [true]
       }),
@@ -302,6 +305,15 @@ export class TenantProvisionComponent implements OnInit {
     countryCtrl?.valueChanges
       .pipe(startWith(countryCtrl.value), distinctUntilChanged(), skip(1))
       .subscribe(country => this.applyCountryDefaults(country));
+
+    // B6: when the "Same as admin email" checkbox is on, admin email changes flow into billing email.
+    this.adminGroup.get('adminEmail')?.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(email => {
+        if (this.billingEmailSameAsAdmin) {
+          this.billingGroup.get('billingEmail')?.setValue(email ?? '', { emitEvent: false });
+        }
+      });
   }
 
   ngOnInit(): void {
@@ -718,6 +730,35 @@ export class TenantProvisionComponent implements OnInit {
     return options[0] ?? fallback;
   }
 
+  /**
+   * B9: GDPR hint under the compliance toggle. Country alone never forces the toggle off — a GCC
+   * fleet may still process an EU resident's data — but the hint tells the admin when it is the
+   * more-common expectation vs when it is usually not required.
+   */
+  private readonly euCountries = new Set<string>([
+    'Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czech Republic', 'Denmark', 'Estonia',
+    'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Italy', 'Latvia', 'Lithuania',
+    'Luxembourg', 'Malta', 'Netherlands', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia',
+    'Spain', 'Sweden', 'United Kingdom'
+  ]);
+
+  get gdprHint(): string {
+    const country = (this.brandingGroup.get('country')?.value as string | null | undefined)?.trim();
+    if (country && this.euCountries.has(country)) {
+      return 'Required for this country.';
+    }
+    return 'Not usually required — enable if you process EU residents\u2019 data.';
+  }
+
+  /** B6: toggle the "Same as admin email" link. Turning it on snaps billing email to admin email. */
+  setBillingEmailSameAsAdmin(checked: boolean): void {
+    this.billingEmailSameAsAdmin = checked;
+    if (checked) {
+      const adminEmail = this.adminGroup.get('adminEmail')?.value ?? '';
+      this.billingGroup.get('billingEmail')?.setValue(adminEmail);
+    }
+  }
+
   generatePassword(): void {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
     // Bytes at or above the limit are thrown away so every character stays equally likely.
@@ -935,7 +976,9 @@ export class TenantProvisionComponent implements OnInit {
       isAuditLoggingEnabled: true,
       isVatEnabled: s.isVatEnabled ?? false,
       generateOrganizationStructure: o.generateOrganizationStructure ?? true,
-      defaultBranchName: o.defaultBranchName?.trim() || undefined,
+      // B4: Default Branch is derived from Head Office when the admin didn't type one explicitly.
+      // The FormControl still exists for backfill of older forms, but the input is no longer rendered.
+      defaultBranchName: o.defaultBranchName?.trim() || o.headOfficeName?.trim() || undefined,
       headOfficeName: o.headOfficeName?.trim() || undefined,
       defaultDepartments: o.defaultDepartments?.trim() || undefined,
       billingContactName: bill.billingContactName?.trim() || undefined,
