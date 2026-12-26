@@ -8,7 +8,7 @@
     <table mat-table [dataSource]="dataSource" class="full-width" *ngIf="!loading">
       <ng-container matColumnDef="eventTime">
         <th mat-header-cell *matHeaderCellDef>Time</th>
-        <td mat-cell *matCellDef="let e">{{ e.eventTime | date:'short' }}</td>
+        <td mat-cell *matCellDef="let e">{{ e.eventTime | tenantDate:'short' }}</td>
       </ng-container>
       <ng-container matColumnDef="vehicle">
         <th mat-header-cell *matHeaderCellDef>Vehicle</th>

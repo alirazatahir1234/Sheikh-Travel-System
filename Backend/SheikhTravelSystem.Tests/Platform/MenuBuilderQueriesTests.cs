@@ -24,6 +24,99 @@ public class MenuBuilderQueriesTests
     }
 
     [Fact]
+    public void IsNavModuleEnabled_unknown_module_fails_closed()
+    {
+        // An unrecognised ModuleKey must stay hidden — this is what used to let
+        // Website and other platform-admin surfaces leak into every tenant's sidebar.
+        MenuBuilderQueries.IsNavModuleEnabled("not-a-real-module", ["dashboard", "vehicles", "rental"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("", ["dashboard"]).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsNavModuleEnabled_website_requires_website_entitlement()
+    {
+        MenuBuilderQueries.IsNavModuleEnabled("website", ["rental"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("website", ["vehicles", "payments"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("website", ["website"]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsNavModuleEnabled_whatsapp_requires_whatsapp_entitlement()
+    {
+        MenuBuilderQueries.IsNavModuleEnabled("whatsapp", ["rental"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("whatsapp", ["whatsapp"]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsNavModuleEnabled_vehicle_rental_requires_rental_entitlement()
+    {
+        MenuBuilderQueries.IsNavModuleEnabled("vehicle-rental", ["vehicles"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("vehicle-rental", ["rental"]).Should().BeTrue();
+        MenuBuilderQueries.IsNavModuleEnabled("rental", ["rental"]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsNavModuleEnabled_travel_nexus_and_cargo_require_their_legacy_keys()
+    {
+        MenuBuilderQueries.IsNavModuleEnabled("travel-nexus", ["rental"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("travel-nexus", ["travel-agency"]).Should().BeTrue();
+
+        MenuBuilderQueries.IsNavModuleEnabled("cargo-clearance", ["rental"]).Should().BeFalse();
+        MenuBuilderQueries.IsNavModuleEnabled("cargo-clearance", ["cargo-clearance"]).Should().BeTrue();
+    }
+
+    [Fact]
+    public void BuildUserMenu_rental_only_tenant_hides_website_whatsapp_and_other_leaked_modules()
+    {
+        // Reproduces the production report: a user whose tenant is entitled only to Rental
+        // was seeing Website, WhatsApp and Travel/Cargo in the sidebar because every unknown
+        // ModuleKey fell through the switch's `_ => true` default.
+        var modules = new List<MenuBuilderQueries.ModuleRow>
+        {
+            new(1, "Dashboard", "dashboard", "dashboard", 1, false, null, null, true),
+            new(2, "Vehicle Rental", "vehicle-rental", "car_rental", 35, true, "Vehicle Rental", null, true),
+            new(3, "Website", "website", "language", 40, true, "Website", null, true),
+            new(4, "WhatsApp", "whatsapp", "chat", 41, true, "WhatsApp", null, true),
+            new(5, "TravelNexus", "travel-nexus", "flight_takeoff", 42, true, "TravelNexus", null, true),
+            new(6, "Cargo", "cargo-clearance", "local_shipping", 43, true, "Cargo", null, true),
+        };
+        var menus = new List<MenuBuilderQueries.MenuRow>
+        {
+            new(1, 1, null, "Dashboard", "/dashboard", "dashboard", "Platform.Dashboard.View",
+                1, true, "Dashboard", null, "Platform", true, null, "DASHBOARD", true),
+            new(2, 2, null, "Rentals", "/rental", "car_rental", "Rental.View",
+                1, true, "Rentals", null, "Fleet", true, null, "RENTAL", true),
+            new(3, 3, null, "Website Home", "/website/home", "home", "Website.View",
+                1, true, "Website", null, null, true, null, "WEBSITE", false),
+            new(4, 4, null, "Inbox", "/whatsapp", "chat", "WhatsApp.View",
+                1, true, "Inbox", null, null, true, null, "whatsapp", false),
+            new(5, 5, null, "Visa Cases", "/travel/visa-cases", "assignment_ind", "Travel.View",
+                1, true, "Visa Cases", null, null, true, null, "TRAVEL_AGENCY", false),
+            new(6, 6, null, "Shipments", "/cargo-clearance/shipments", "inventory_2", "Cargo.View",
+                1, true, "Shipments", null, null, true, null, "CARGO_CLEARANCE", false),
+        };
+        var permissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Platform.Dashboard.View", "Rental.View",
+            // These permissions are deliberately present to prove the module-level gate
+            // is doing the work — otherwise the item-level permission check would hide them anyway.
+            "Website.View", "WhatsApp.View", "Travel.View", "Cargo.View"
+        };
+
+        var result = MenuBuilderQueries.BuildUserMenu(
+            modules,
+            menus,
+            permissions,
+            ["dashboard", "rental"],
+            new Dictionary<string, bool>(),
+            grantFullCatalog: false);
+
+        result.Select(m => m.Id).Should().BeEquivalentTo(["dashboard", "vehicle-rental"]);
+        result.SelectMany(m => m.Items).Select(i => i.Route)
+            .Should().BeEquivalentTo(["/dashboard", "/rental"]);
+    }
+
+    [Fact]
     public void BuildUserMenu_includes_driver_performance_under_analytics_for_gps_entitlement()
     {
         var modules = new List<MenuBuilderQueries.ModuleRow>

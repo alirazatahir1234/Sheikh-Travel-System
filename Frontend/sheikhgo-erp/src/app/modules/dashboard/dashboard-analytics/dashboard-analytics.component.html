@@ -25,7 +25,7 @@
           Booking revenue could not be loaded. Use Refresh to try again.
         </p>
         <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && revenueUnavailable">{{ revenueUnavailable }}</p>
-        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && !revenueUnavailable && !revenueHasData">No booking revenue in the last 7 days yet.</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && !revenueUnavailable && !revenueHasData">No bookings this week.</p>
       </ng-container>
     </stb-info-card>
 

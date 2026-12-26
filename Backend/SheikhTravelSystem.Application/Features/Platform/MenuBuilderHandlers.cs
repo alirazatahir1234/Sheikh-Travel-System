@@ -84,13 +84,20 @@ public static class MenuBuilderQueries
             _ => true
         };
 
+    /// <summary>
+    /// Sidebar module gate. Fails closed: an unknown <paramref name="moduleKey"/> returns false,
+    /// so a new row in PlatformModules without an entry here is hidden until opted in — this is
+    /// what used to let Website, WhatsApp and the standalone products leak into every tenant.
+    /// </summary>
     public static bool IsNavModuleEnabled(string moduleKey, IReadOnlyList<string> enabled) =>
         moduleKey switch
         {
             "dashboard" => enabled.Contains("dashboard", StringComparer.OrdinalIgnoreCase),
             "operations" => enabled.Any(k => k is "trips"),
             "travel-fleet-operations" => enabled.Any(k => k is "bookings" or "routes" or "trips"),
-            "fleet" => enabled.Any(k => k is "vehicles" or "drivers" or "gps-tracking" or "fuel-logs" or "maintenance"),
+            "vehicle-rental" or "rental" => enabled.Contains("rental", StringComparer.OrdinalIgnoreCase),
+            "fleet" or "fleet-admin" => enabled.Any(k => k is "vehicles" or "drivers" or "gps-tracking" or "fuel-logs" or "maintenance"),
+            "gps-tracking" or "gps_tracking" => enabled.Contains("gps-tracking", StringComparer.OrdinalIgnoreCase),
             "customers" => enabled.Contains("customers", StringComparer.OrdinalIgnoreCase),
             "finance" => enabled.Contains("payments", StringComparer.OrdinalIgnoreCase),
             // GPS analytics pages (Driver Performance, Fleet Analytics) live under Analytics.
@@ -98,8 +105,14 @@ public static class MenuBuilderQueries
             "administration" => enabled.Any(k => k is "users" or "driver-allowance-rules" or "dashboard"),
             "organization" => enabled.Any(k => k is "users" or "driver-allowance-rules" or "organization" or "platform"),
             "access_control" => enabled.Any(k => k is "users" or "driver-allowance-rules" or "access_control"),
-            "platform" => true,
-            _ => true
+            // Platform-admin surfaces: these are hidden from operational tenants by the
+            // grantFullCatalog gate in GetUserMenuQueryHandler, not by the entitlement switch.
+            "platform" or "settings" or "system-settings" => true,
+            "whatsapp" => enabled.Contains("whatsapp", StringComparer.OrdinalIgnoreCase),
+            "website" => enabled.Contains("website", StringComparer.OrdinalIgnoreCase),
+            "travel-nexus" => enabled.Contains(TenantModuleCatalog.TravelAgencyLegacyKey, StringComparer.OrdinalIgnoreCase),
+            "cargo-clearance" => enabled.Contains(TenantModuleCatalog.CargoClearanceLegacyKey, StringComparer.OrdinalIgnoreCase),
+            _ => false
         };
 
     /// <summary>

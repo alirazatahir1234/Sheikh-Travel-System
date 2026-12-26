@@ -42,7 +42,7 @@
     <div class="st-skeleton-trend stb-shimmer-block" *ngIf="loading" aria-hidden="true"></div>
     <div class="st-trend-row" *ngIf="(trend || trendDetail) && !loading">
       <span class="st-trend" *ngIf="trend" [class.is-up]="trendUp === true" [class.is-down]="trendUp === false">
-        <mat-icon>{{ trendUp === true ? 'arrow_upward' : trendUp === false ? 'arrow_downward' : 'remove' }}</mat-icon>
+        <mat-icon>{{ trendIcon || (trendUp === true ? 'arrow_upward' : trendUp === false ? 'arrow_downward' : 'remove') }}</mat-icon>
         {{ trend }}
       </span>
       <span class="st-trend-detail" *ngIf="trendDetail">{{ trendDetail }}</span>

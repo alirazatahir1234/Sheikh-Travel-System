@@ -588,7 +588,8 @@ export class HistoryMapComponent implements AfterViewInit, OnChanges, OnDestroy 
     }
 
     for (const s of this.timeline.segments) {
-      if (s.kind === 'trip') continue;
+      // Only standstills get a marker: a trip is a line, and a no-data period was never seen standing.
+      if (s.kind !== 'stop' && s.kind !== 'parking') continue;
       const selected = s.id === this.selectedId;
       const shown = s.kind === 'parking' ? this.layers.parking : this.layers.stops;
       // The selected standstill stays visible even when its layer is off or the list hides it.

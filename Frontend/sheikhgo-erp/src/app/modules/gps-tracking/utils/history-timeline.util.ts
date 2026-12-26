@@ -197,6 +197,11 @@ export function tripTitle(segment: HistoryTimelineSegment): string {
   return `${from} → ${to}`;
 }
 
+/** "No data 4h 6m": the tracker sent nothing while the vehicle was running. */
+export function noDataTitle(segment: HistoryTimelineSegment): string {
+  return `No data ${formatDuration(segment.durationMinutes)}`;
+}
+
 /** "Stopped 52 min"; one still going on is "Stopped 52 min so far". */
 export function standstillTitle(segment: HistoryTimelineSegment): string {
   const title = `${segment.kind === 'parking' ? 'Parked' : 'Stopped'} ${formatDuration(segment.durationMinutes)}`;
@@ -226,7 +231,7 @@ export function standstillWhere(segment: HistoryTimelineSegment): string {
 // ---- KPI strip ----------------------------------------------------------------------------------
 
 export interface HistoryKpi {
-  key: 'distance' | 'driving' | 'stopped' | 'stops' | 'parking' | 'maxSpeed' | 'avgSpeed';
+  key: 'distance' | 'driving' | 'stopped' | 'noData' | 'stops' | 'parking' | 'maxSpeed' | 'avgSpeed';
   label: string;
   value: string;
   unit: string;
@@ -238,7 +243,11 @@ export function drivingPercent(totals: Pick<HistoryTimelineTotals, 'drivingMinut
   return Math.min(100, Math.max(0, Math.round((totals.drivingMinutes / totals.windowMinutes) * 100)));
 }
 
-/** The seven cells of the strip, straight from the server's totals. No totals → dashes. */
+/**
+ * The seven cells of the strip, straight from the server's totals. No totals → dashes. When the tracker
+ * went silent with the vehicle running, an eighth cell, "No data", sits after Stopped; the three shares
+ * then total 100.
+ */
 export function buildKpis(totals: HistoryTimelineTotals | null | undefined): HistoryKpi[] {
   if (!totals) {
     return [
@@ -253,7 +262,19 @@ export function buildKpis(totals: HistoryTimelineTotals | null | undefined): His
   }
 
   const driving = drivingPercent(totals);
-  const stopped = driving == null ? null : 100 - driving;
+  const noDataMinutes = Number(totals.noDataMinutes) || 0;
+  const noData = driving == null || noDataMinutes <= 0
+    ? null
+    : Math.min(100 - driving, Math.round((noDataMinutes / totals.windowMinutes) * 100));
+  const stopped = driving == null ? null : 100 - driving - (noData ?? 0);
+  const noDataCell: HistoryKpi[] = noDataMinutes > 0
+    ? [{
+        key: 'noData',
+        label: noData == null ? 'No data' : `No data · ${noData}%`,
+        value: formatDuration(noDataMinutes),
+        unit: ''
+      }]
+    : [];
   return [
     { key: 'distance', label: 'Distance', value: Number(totals.distanceKm).toFixed(1), unit: 'km' },
     {
@@ -268,6 +289,7 @@ export function buildKpis(totals: HistoryTimelineTotals | null | undefined): His
       value: formatDuration(totals.stoppedMinutes),
       unit: ''
     },
+    ...noDataCell,
     { key: 'stops', label: 'Stops', value: String(totals.stopCount), unit: '' },
     { key: 'parking', label: 'Parking', value: String(totals.parkingCount), unit: '' },
     { key: 'maxSpeed', label: 'Max speed', value: String(Math.round(Number(totals.maxSpeedKmh) || 0)), unit: 'km/h' },
@@ -313,7 +335,7 @@ export interface TimelineDayRow {
 }
 
 export interface TimelineSegmentRow {
-  type: 'trip' | 'stop' | 'parking';
+  type: 'trip' | 'stop' | 'parking' | 'no_data';
   key: string;
   id: string;
   date: string;
@@ -375,8 +397,9 @@ export interface TimelineRowOptions {
   ongoingLive?: boolean;
 }
 
-function isStandstill(segment: HistoryTimelineSegment): boolean {
-  return segment.kind !== 'trip';
+/** A stop or a parking: the vehicle was seen standing. Not a trip, and not a period without data. */
+export function isStandstill(segment: HistoryTimelineSegment): boolean {
+  return segment.kind === 'stop' || segment.kind === 'parking';
 }
 
 /** Standstills the list leaves out at this threshold, counting the pauses kept inside trips. */
@@ -436,6 +459,14 @@ export function buildTimelineRows(timeline: HistoryTimeline, options: TimelineRo
             rows.push(briefRow(s, brief, options.zone));
             listed++;
           }
+        }
+        continue;
+      }
+      if (s.kind === 'no_data') {
+        // Not a stop: listed under All only, never hidden by the stop threshold.
+        if (options.filter === 'all') {
+          rows.push(noDataRow(s, options));
+          listed++;
         }
         continue;
       }
@@ -539,6 +570,30 @@ function standstillRow(s: HistoryTimelineSegment, options: TimelineRowOptions): 
     noSignalHint: null,
     ongoing: live,
     ariaLabel: `${title}${live ? ', ongoing' : ''}, ${whereFull}, ${when}`
+  };
+}
+
+function noDataRow(s: HistoryTimelineSegment, options: TimelineRowOptions): TimelineSegmentRow {
+  const title = noDataTitle(s);
+  const when = formatTimeRange(s.startTime, s.endTime, options.zone);
+  const whereFull = standstillWhere(s);
+  const where = 'Tracker sent nothing';
+  return {
+    type: 'no_data',
+    key: s.id,
+    id: s.id,
+    date: s.date,
+    title,
+    subtitle: `${where} · ${when}`,
+    where,
+    whereFull: `Last seen near ${whereFull}. The tracker sent no position while the vehicle was running, so what it did is not known.`,
+    when,
+    km: '',
+    max: '',
+    selected: options.selectedId === s.id,
+    noSignalHint: null,
+    ongoing: false,
+    ariaLabel: `${title}, tracker sent nothing, last seen near ${whereFull}, ${when}`
   };
 }
 
