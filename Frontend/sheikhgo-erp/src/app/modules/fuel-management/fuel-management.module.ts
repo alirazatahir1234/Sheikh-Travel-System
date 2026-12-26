@@ -7,6 +7,9 @@ import { FuelRefillEventsComponent } from './fuel-refill-events/fuel-refill-even
 import { FuelTheftAlertsComponent } from './fuel-theft-alerts/fuel-theft-alerts.component';
 import { FuelReportsComponent } from './fuel-reports/fuel-reports.component';
 import { FuelConfigComponent } from './fuel-config/fuel-config.component';
+import { FuelVehicleHistoryComponent } from './fuel-vehicle-history/fuel-vehicle-history.component';
+import { UiChartComponent } from '../../shared/components/ui/chart/ui-chart.component';
+import { UiEmptyStateComponent } from '../../shared/components/ui/empty-state/ui-empty-state.component';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 const routes: Routes = [
@@ -16,6 +19,8 @@ const routes: Routes = [
   { path: 'refill-events', component: FuelRefillEventsComponent },
   { path: 'alerts', component: FuelTheftAlertsComponent },
   { path: 'reports', component: FuelReportsComponent },
+  { path: 'vehicles/:vehicleId/history', component: FuelVehicleHistoryComponent,
+    canActivate: [permissionGuard], data: { permissions: ['Fuel.View'] } },
   { path: 'config', component: FuelConfigComponent,
     canActivate: [permissionGuard], data: { permissions: ['FuelConfig.Manage'] } }
 ];
@@ -27,8 +32,9 @@ const routes: Routes = [
     FuelRefillEventsComponent,
     FuelTheftAlertsComponent,
     FuelReportsComponent,
-    FuelConfigComponent
+    FuelConfigComponent,
+    FuelVehicleHistoryComponent
   ],
-  imports: [SharedModule, RouterModule.forChild(routes)]
+  imports: [SharedModule, UiChartComponent, UiEmptyStateComponent, RouterModule.forChild(routes)]
 })
 export class FuelManagementModule {}

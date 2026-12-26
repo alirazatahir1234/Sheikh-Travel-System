@@ -13,7 +13,7 @@ import { StatusChipComponent } from './status-chip.component';
   imports: [StatusChipComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="sgs sgs-backdrop" (mousedown)="onBackdrop($event)">
+    <div class="sgs sgs-backdrop" (click)="onBackdrop($event)">
       <div class="sgs-dialog" [class.wide]="wide()" role="dialog" aria-modal="true" [attr.aria-label]="title()">
         <div class="head">
           <div class="head-row">

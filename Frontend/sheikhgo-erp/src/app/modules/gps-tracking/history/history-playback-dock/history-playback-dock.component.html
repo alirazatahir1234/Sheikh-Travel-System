@@ -119,6 +119,7 @@
         [class.dock-block--trip]="b.kind === 'trip'"
         [class.dock-block--stop]="b.kind === 'stop'"
         [class.dock-block--parking]="b.kind === 'parking'"
+        [class.dock-block--nodata]="b.kind === 'no_data'"
         [class.dock-block--on]="b.id === selectedId"
         [style.left.%]="b.leftPercent"
         [style.width.%]="b.widthPercent"

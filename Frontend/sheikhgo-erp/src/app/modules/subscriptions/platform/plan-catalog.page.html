@@ -150,7 +150,7 @@
 }
 
 @if (newOpen()) {
-  <div class="sgs sgs-backdrop" (mousedown)="$event.target === $event.currentTarget && newOpen.set(false)">
+  <div class="sgs sgs-backdrop" (click)="$event.target === $event.currentTarget && newOpen.set(false)">
     <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="New plan">
       <div class="head">
         <h2 class="title">New plan</h2>
@@ -179,7 +179,7 @@
         </div>
         <div class="sgs-field">
           <label for="sgs-new-desc">Description</label>
-          <textarea id="sgs-new-desc" class="sgs-textarea" rows="2" maxlength="300" [(ngModel)]="newDescription"></textarea>
+          <textarea id="sgs-new-desc" name="newPlanDescription" class="sgs-textarea" rows="2" maxlength="300" [(ngModel)]="newDescription"></textarea>
         </div>
         @if (newError()) { <div class="sgs-error" role="alert">{{ newError() }}</div> }
       </div>
