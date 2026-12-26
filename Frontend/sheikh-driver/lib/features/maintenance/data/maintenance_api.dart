@@ -228,6 +228,17 @@ class MaintenanceApi {
         .toList();
   }
 
+  /// Driver-only: active maintenance schedules for the signed-in driver's
+  /// primary assigned vehicle. Empty list when the driver has no vehicle.
+  Future<List<MaintenanceScheduleItem>> listDriverUpcoming() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.driverUpcomingMaintenance,
+    );
+    return ApiResponseParser.dataList(res.data)
+        .map(MaintenanceScheduleItem.fromJson)
+        .toList();
+  }
+
   Future<int> createWorkOrderFromSchedule(int scheduleId) async {
     final res = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.maintenanceScheduleWorkOrder(scheduleId),

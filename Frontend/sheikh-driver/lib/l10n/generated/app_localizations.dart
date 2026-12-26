@@ -1828,6 +1828,18 @@ abstract class AppLocalizations {
   /// **'Due'**
   String get due;
 
+  /// No description provided for @lastService.
+  ///
+  /// In en, this message translates to:
+  /// **'Last service'**
+  String get lastService;
+
+  /// No description provided for @noUpcomingMaintenance.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming maintenance for your vehicle.'**
+  String get noUpcomingMaintenance;
+
   /// No description provided for @inShop.
   ///
   /// In en, this message translates to:

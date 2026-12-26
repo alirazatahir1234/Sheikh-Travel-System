@@ -288,6 +288,8 @@
   "describeIssueMin10Chars": "مسئلہ بیان کریں (کم از کم 10 حروف)",
   "eGOilChange": "مثلاً آئل تبدیلی",
   "due": "واجب",
+  "lastService": "آخری سروس",
+  "noUpcomingMaintenance": "آپ کی گاڑی کے لیے کوئی آنے والی مینٹیننس نہیں ہے۔",
   "inShop": "ورکشاپ میں",
   "overdue": "تاخیر شدہ",
   "activeWo": "فعال ورک آرڈر",
