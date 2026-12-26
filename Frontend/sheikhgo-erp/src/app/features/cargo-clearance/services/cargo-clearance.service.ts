@@ -23,6 +23,7 @@ import {
   CargoShipmentReportRow,
   CargoDemurrageRecord,
   CargoBranchPerformance,
+  CargoCompanyDefaults,
   CargoChargeCategory,
   CargoExchangeRate,
   CargoPartner,
@@ -40,6 +41,10 @@ export class CargoClearanceService {
 
   private get baseUrl(): string {
     return `${this.appConfig.apiUrl}/cargo-clearance`;
+  }
+
+  getCompanyDefaults(): Observable<CargoCompanyDefaults> {
+    return this.http.get<CargoCompanyDefaults>(`${this.baseUrl}/company-defaults`);
   }
 
   getDashboardSummary(): Observable<CargoDashboardSummary> {

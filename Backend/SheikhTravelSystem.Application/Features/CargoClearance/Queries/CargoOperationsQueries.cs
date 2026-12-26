@@ -47,6 +47,16 @@ public sealed class GetCargoExchangeRatesQueryHandler(
         => repository.GetExchangeRatesAsync(tenantContext.GetRequiredTenantId(), ct);
 }
 
+public sealed record GetCargoCompanyDefaultsQuery : IRequest<CargoCompanyDefaultsDto>;
+
+public sealed class GetCargoCompanyDefaultsQueryHandler(
+    ICargoOperationsRepository repository,
+    ITenantContext tenantContext) : IRequestHandler<GetCargoCompanyDefaultsQuery, CargoCompanyDefaultsDto>
+{
+    public Task<CargoCompanyDefaultsDto> Handle(GetCargoCompanyDefaultsQuery request, CancellationToken ct)
+        => repository.GetCompanyDefaultsAsync(tenantContext.GetRequiredTenantId(), ct);
+}
+
 public sealed record GetCargoChargeCategoriesQuery : IRequest<IReadOnlyList<CargoChargeCategoryDto>>;
 
 public sealed class GetCargoChargeCategoriesQueryHandler(

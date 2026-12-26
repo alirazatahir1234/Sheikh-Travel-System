@@ -40,11 +40,11 @@ public class ModulePermissionGrantTests
     [Fact]
     public void Grant_map_covers_exactly_the_opt_in_modules_outside_the_role_templates()
     {
-        ModulePermissionGrants.Modules.Should().BeEquivalentTo([
-            TenantModuleCatalog.TravelAgencyModuleCode, TenantModuleCatalog.RentalModuleCode, TenantModuleCatalog.CargoClearanceModuleCode]);
-        ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.CargoClearanceModuleCode).Should().BeEquivalentTo(CargoClearancePermissions.All);
+        ModulePermissionGrants.Modules.Should().BeEquivalentTo(
+            [TenantModuleCatalog.TravelAgencyModuleCode, TenantModuleCatalog.RentalModuleCode, TenantModuleCatalog.CargoClearanceModuleCode]);
         ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.TravelAgencyModuleCode).Should().BeEquivalentTo(TravelPermissions.All);
         ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.RentalModuleCode).Should().BeEquivalentTo(RentalPermissions.All);
+        ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.CargoClearanceModuleCode).Should().BeEquivalentTo(CargoClearancePermissions.All);
         ModulePermissionGrants.PermissionsFor("FLEET").Should().BeEmpty();
         ModulePermissionGrants.Roles.Should().BeEquivalentTo(["TENANT_ADMIN", "OWNER"]);
     }

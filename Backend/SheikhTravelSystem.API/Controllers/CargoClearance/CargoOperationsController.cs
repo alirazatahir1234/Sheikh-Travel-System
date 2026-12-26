@@ -59,6 +59,10 @@ public sealed class CargoOperationsController : BaseApiController
         return ok ? NoContent() : NotFound();
     }
 
+    [HttpGet("company-defaults")]
+    public async Task<IActionResult> GetCompanyDefaults(CancellationToken ct)
+        => Ok(await Mediator.Send(new GetCargoCompanyDefaultsQuery(), ct));
+
     // Notification Rules & Status Alerts
     [HttpGet("notification-rules")]
     public async Task<IActionResult> GetNotificationRules(CancellationToken ct)

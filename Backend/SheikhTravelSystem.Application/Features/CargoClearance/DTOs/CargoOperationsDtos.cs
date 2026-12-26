@@ -122,3 +122,10 @@ public sealed record CargoBranchPerformanceDto
     public string CurrencyCode { get; init; } = "PKR";
     public decimal TotalInvoiced { get; init; }
 }
+
+/// <summary>Country and currency from the company's own settings. Null means the company has not set it: ask, never assume.</summary>
+public sealed record CargoCompanyDefaultsDto
+{
+    public string? Country { get; init; }
+    public string? CurrencyCode { get; init; }
+}

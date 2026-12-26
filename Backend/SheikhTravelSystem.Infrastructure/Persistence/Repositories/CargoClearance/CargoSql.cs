@@ -53,6 +53,39 @@ internal static class CargoSql
             throw new NotFoundException(entityName, key);
     }
 
+    /// <summary>
+    /// Refuses when a final (not estimated) duty assessment on the shipment is not fully paid. Call inside the
+    /// transaction that moves the goods, with the shipment row locked.
+    /// </summary>
+    public static async Task EnsureNoUnpaidDutyAsync(
+        IDbConnection connection, IDbTransaction transaction, int tenantId, int shipmentId, CancellationToken ct)
+    {
+        var unpaid = await connection.ExecuteScalarAsync<int>(new CommandDefinition("""
+            SELECT COUNT(1)
+            FROM Customs.Assessments a
+            INNER JOIN Customs.Declarations d ON d.Id = a.DeclarationId AND d.TenantId = a.TenantId
+            OUTER APPLY (
+                SELECT COALESCE(SUM(inAssessmentCurrency.Amount), 0) AS Amount
+                FROM (
+                    SELECT CASE WHEN UPPER(p.CurrencyCode) = UPPER(a.CurrencyCode)
+                                THEN p.Amount
+                                ELSE ROUND(p.Amount * p.ExchangeRate, 2)
+                           END AS Amount
+                    FROM Customs.Payments p
+                    WHERE p.TenantId = a.TenantId AND p.AssessmentId = a.Id AND p.Status = N'Completed'
+                ) inAssessmentCurrency
+            ) paid
+            WHERE a.TenantId = @TenantId AND d.ShipmentId = @ShipmentId
+              AND d.IsDeleted = 0 AND d.Status <> N'Cancelled'
+              AND a.IsEstimated = 0 AND a.Status <> N'Adjusted'
+              AND a.TotalAssessedAmount - paid.Amount > 0.01;
+            """,
+            new { TenantId = tenantId, ShipmentId = shipmentId }, transaction, cancellationToken: ct));
+
+        if (unpaid > 0)
+            throw new ConflictException("Duty on this shipment is not fully paid yet.");
+    }
+
     public static async Task<T> ExecuteUniqueAsync<T>(Func<Task<T>> operation, string duplicateMessage)
     {
         try
