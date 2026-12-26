@@ -41,13 +41,25 @@ public sealed class PublishPlanVersionCommandHandler(ISubscriptionRepository rep
         var context = operations.Context;
         context.Require(SubscriptionPermissions.PlansManage);
 
+        // Chunk D: belt + suspenders against cross-vertical modules. The Save guard is where the
+        // check first bites; this re-runs it off the detail DTO (which carries Modules/AddOnModules/
+        // PlanGroup) so a draft saved before the guard landed still cannot publish.
+        var detail = await repository.GetPlanVersionDetailAsync(request.PlanVersionId, ct)
+                     ?? throw new NotFoundException("Plan version", request.PlanVersionId);
+        var preCheck = PlanVerticalEnforcement.Validate(
+            verticalCodeOrLegacyGroup: detail.PlanGroup,
+            modules: detail.Modules,
+            addOnModules: detail.AddOnModules,
+            includedVerticals: null); // MULTI_VERTICAL_BACKEND_PENDING(B.4): wire detail.IncludedVerticals.
+        if (!preCheck.IsValid) throw new SubscriptionRuleException(preCheck.ErrorMessage!);
+
         var affected = await repository.PublishVersionAsync(request.PlanVersionId, context.Actor, ct);
         var version = await repository.GetPlanVersionAsync(request.PlanVersionId, ct)
                       ?? throw new NotFoundException("Plan version", request.PlanVersionId);
 
         var moved = 0;
         var skipped = new List<string>();
-        if (request.ApplyMode != PublishApplyMode.NewOnly)
+        if (request.ApplyMode != PublishApplyMode.NewOnly && affected.Count > 0)
         {
             // Moving companies changes what they pay, so it needs the change-plan permission too.
             context.Require(SubscriptionPermissions.ChangePlan);
