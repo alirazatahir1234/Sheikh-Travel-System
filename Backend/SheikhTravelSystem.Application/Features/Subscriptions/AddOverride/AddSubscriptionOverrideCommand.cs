@@ -86,6 +86,25 @@ public sealed class AddSubscriptionOverrideCommandHandler(ISubscriptionRepositor
                 throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is already part of the plan.");
             if (request.Kind == OverrideRecord.KindRemoveModule && !inPlan)
                 throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is not part of the plan, so there is nothing to remove.");
+
+            // Chunk B.4: a module required by the plan's vertical (GPS on Fleet Tracking, etc.)
+            // can't be overridden off — switch the plan's vertical instead.
+            if (request.Kind == OverrideRecord.KindRemoveModule && data.State.PlanVersionId is { } versionId)
+            {
+                var detail = await repository.GetPlanVersionDetailAsync(versionId, ct);
+                if (detail is not null)
+                {
+                    var required = PlanVerticalCatalog.RequiredModulesFor(detail.PlanGroup);
+                    if (required.Contains(key, StringComparer.OrdinalIgnoreCase))
+                    {
+                        var vertical = PlanVerticalCatalog.ResolveByCodeOrLegacyGroup(detail.PlanGroup);
+                        var verticalName = vertical?.DisplayName ?? detail.PlanGroup;
+                        throw new SubscriptionRuleException(
+                            $"{SubscriptionLabels.Module(key)} is required for {verticalName} plans. " +
+                            "Switch the plan's vertical instead.");
+                    }
+                }
+            }
         }
 
         // Two-person rule: a module added for more than 30 days waits for a second approver.

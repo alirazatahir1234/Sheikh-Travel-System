@@ -33,7 +33,11 @@ public class TenantModuleCatalogTests
         TenantModuleCatalog.DefaultModuleCodes.Should().Contain("ALERT_ONLINE");
         TenantModuleCatalog.DefaultModuleCodes.Should().NotContain("ALERT_GEOFENCE_ENTER");
         TenantModuleCatalog.DefaultModuleCodes.Should().Contain("GPS");
-        TenantModuleCatalog.IsCore("GPS").Should().BeTrue();
+        // Chunk B.4: GPS is no longer universally core — it's required per-vertical via
+        // PlanVerticalCatalog.RequiredModulesFor(). The Platform shell takes over as always-on.
+        TenantModuleCatalog.IsCore("GPS").Should().BeFalse();
+        TenantModuleCatalog.IsCore("DASHBOARD").Should().BeTrue();
+        TenantModuleCatalog.IsCore("ACCESS").Should().BeTrue();
 
         foreach (var code in new[] { "ALERT_GPS_LOST", "ALERT_LOW_FUEL" })
         {

@@ -33,8 +33,15 @@ public sealed class SubscriptionModuleChoice(ISubscriptionRepository repository,
                         && o.Kind is OverrideRecord.KindAddModule or OverrideRecord.KindRemoveModule)
             .ToList();
 
+        // Chunk B.4: modules required by the plan's vertical (e.g. GPS on Fleet Tracking) are
+        // non-toggleable at this door, same way DASHBOARD/ACCESS already are. One extra read of
+        // the plan version is cheap — module-change is a rare action.
+        var verticalRequired = await LoadVerticalRequiredAsync(data.State.PlanVersionId, ct);
+
         var toSwitchOn = requested.Where(c => !licensed.Contains(c)).OrderBy(c => c).ToList();
-        var toSwitchOff = licensed.Where(c => assignable.Contains(c) && !requested.Contains(c) && !TenantModuleCatalog.IsCore(c))
+        var toSwitchOff = licensed.Where(c => assignable.Contains(c) && !requested.Contains(c)
+                                               && !TenantModuleCatalog.IsCore(c)
+                                               && !verticalRequired.Contains(c))
             .OrderBy(c => c).ToList();
 
         var outsidePlan = toSwitchOn.Where(c => !plan.Contains(c)).ToList();
@@ -90,5 +97,21 @@ public sealed class SubscriptionModuleChoice(ISubscriptionRepository repository,
 
         await operations.AfterChangeAsync(tenantId, ct);
         return null;
+    }
+
+    /// <summary>
+    /// Modules the tenant's plan vertical refuses to let be switched off (e.g. GPS on Fleet
+    /// Tracking). Reads the plan's <c>PlanGroup</c> as the vertical hint until B.2's
+    /// <c>VerticalCode</c> column is wired through — <see cref="PlanVerticalCatalog.ResolveByCodeOrLegacyGroup"/>
+    /// handles both forms. Returns an empty set when the plan version is unknown or its PlanGroup
+    /// does not map (pre-catalog plan — don't block).
+    /// </summary>
+    private async Task<HashSet<string>> LoadVerticalRequiredAsync(int? planVersionId, CancellationToken ct)
+    {
+        if (planVersionId is not { } id) return new(StringComparer.OrdinalIgnoreCase);
+        var detail = await repository.GetPlanVersionDetailAsync(id, ct);
+        if (detail is null) return new(StringComparer.OrdinalIgnoreCase);
+        var required = PlanVerticalCatalog.RequiredModulesFor(detail.PlanGroup);
+        return required.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 }

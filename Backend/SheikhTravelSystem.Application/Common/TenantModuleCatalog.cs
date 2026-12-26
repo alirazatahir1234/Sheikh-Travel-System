@@ -43,13 +43,20 @@ public static class TenantModuleCatalog
     /// </summary>
     public const string RoadSpeedAlertsModuleCode = "ROAD_SPEED_ALERTS";
 
-    /// <summary>Core platform module — always-on; not an opt-in subscription toggle.</summary>
+    /// <summary>
+    /// Fleet GPS tracking module. No longer always-on globally (Chunk B.4): a plan on the Fleet
+    /// Tracking vertical lists it in its <c>Modules</c> and enforces it via
+    /// <see cref="PlanVerticalCatalog.RequiredModulesFor"/>; other verticals may ship without it.
+    /// </summary>
     public const string GpsModuleCode = "GPS";
 
     /// <summary>
-    /// Always-on core modules. Forced on every <c>SetTenantModules</c> and shown as non-toggleable in admin UI.
+    /// Platform-band always-on modules — forced on every <c>SetTenantModules</c> and shown as
+    /// non-toggleable in admin UI. These are the two app-shell modules; per-vertical required
+    /// modules (e.g. GPS on Fleet Tracking) are protected by
+    /// <see cref="PlanVerticalCatalog.RequiredModulesFor"/> at the "disable module" doors instead.
     /// </summary>
-    public static IReadOnlyList<string> CoreModuleCodes { get; } = [GpsModuleCode];
+    public static IReadOnlyList<string> CoreModuleCodes { get; } = ["DASHBOARD", "ACCESS"];
 
     public static bool IsCore(string? moduleCode)
         => !string.IsNullOrWhiteSpace(moduleCode)

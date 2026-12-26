@@ -15,13 +15,20 @@ public class GpsAddOnFeatureCatalogTests
     }
 
     [Fact]
-    public void Gps_IsCoreAlwaysOn_NotToggleable()
+    public void Gps_IsNoLongerUniversallyCore_IsRequiredPerFleetTrackingVertical()
     {
-        TenantModuleCatalog.IsCore("GPS").Should().BeTrue();
-        TenantModuleCatalog.CoreModuleCodes.Should().Contain("GPS");
+        // Chunk B.4: GPS moved out of CoreModuleCodes (now the Platform shell DASHBOARD + ACCESS).
+        // Instead it is `Required` for the Fleet Tracking vertical only — SubscriptionModuleChoice
+        // and AddSubscriptionOverrideCommand read PlanVerticalCatalog.RequiredModulesFor() to
+        // keep it non-toggleable for Fleet Tracking tenants while letting Rental/Cargo/Travel
+        // tenants ship without it.
+        TenantModuleCatalog.IsCore("GPS").Should().BeFalse();
+        TenantModuleCatalog.CoreModuleCodes.Should().NotContain("GPS");
+        PlanVerticalCatalog.RequiredModulesFor(PlanVerticalCatalog.FleetTrackingCode)
+            .Should().Contain("GPS");
+        PlanVerticalCatalog.RequiredModulesFor(PlanVerticalCatalog.CargoLogisticsCode)
+            .Should().NotContain("GPS");
         ModuleRegistrySeed.IsEnableable("GPS").Should().BeTrue();
-        var gps = ModuleRegistrySeed.All.Should().ContainSingle(e => e.Code == "GPS").Subject;
-        ModuleRegistrySeed.IsToggleable(gps).Should().BeFalse();
     }
 
     [Fact]
