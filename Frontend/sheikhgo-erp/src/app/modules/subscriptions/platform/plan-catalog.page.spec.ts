@@ -153,8 +153,13 @@ describe('PlanCatalogPage: New plan modal', () => {
     expect(api.createPlan).not.toHaveBeenCalled();
     expect(component.newError()).toContain('at least one');
 
-    component.togglePicked('FLEET_TRACKING', true);
-    component.togglePicked('RENTAL', true);
+    // Real clicks: the backdrop's handler must not cancel them, or the box never ticks.
+    fixture.detectChanges();
+    const boxes = fixture.nativeElement.querySelectorAll('.sgs-dialog input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
+    expect(boxes.length).toBe(2);
+    boxes.forEach(box => box.click());
+    fixture.detectChanges();
+    expect(Array.from(boxes).every(box => box.checked)).toBeTrue();
     component.createPlan();
     expect(draft().modules).toEqual(['DASHBOARD', 'GPS', 'FLEET', 'RENTAL', 'CRM']);
     // CRM and GPS are included already, so only AI is left to sell.

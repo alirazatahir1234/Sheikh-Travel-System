@@ -150,7 +150,7 @@
 }
 
 @if (newOpen()) {
-  <div class="sgs sgs-backdrop" (click)="$event.target === $event.currentTarget && newOpen.set(false)">
+  <div class="sgs sgs-backdrop" (click)="$event.target === $event.currentTarget ? newOpen.set(false) : null">
     <div class="sgs-dialog" role="dialog" aria-modal="true" aria-label="New plan">
       <div class="head">
         <h2 class="title">New plan</h2>
