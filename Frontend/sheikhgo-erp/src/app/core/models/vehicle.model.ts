@@ -92,6 +92,8 @@ export interface Vehicle {
   isActive?: boolean;
   createdAt: string;
   updatedAt?: string | null;
+  /** Most weight it may carry, in kg; loading cargo checks it. */
+  payloadKg?: number | null;
   /** Profile enrichment from GetVehicleById */
   driverName?: string | null;
   driverId?: number | null;
@@ -146,6 +148,8 @@ export interface CreateVehicleDto {
   purchaseCurrencyCode?: string | null;
   branchId?: number | null;
   departmentId?: number | null;
+  /** Left empty on an update, the API keeps the stored weight. */
+  payloadKg?: number | null;
 }
 
 /** Inner DTO — PUT body sends `{ "id": number, "vehicle": UpdateVehicleDto }`. */
@@ -348,7 +352,8 @@ export function sanitizeCreateVehicleDto(dto: CreateVehicleDto): CreateVehicleDt
     purchasePrice: toOptionalNumber(dto.purchasePrice),
     purchaseCurrencyCode: emptyToNull(dto.purchaseCurrencyCode ?? undefined)?.toUpperCase() ?? null,
     branchId: toOptionalInt(dto.branchId),
-    departmentId: toOptionalInt(dto.departmentId)
+    departmentId: toOptionalInt(dto.departmentId),
+    payloadKg: dto.payloadKg == null ? null : toOptionalNumber(dto.payloadKg)
   };
 }
 

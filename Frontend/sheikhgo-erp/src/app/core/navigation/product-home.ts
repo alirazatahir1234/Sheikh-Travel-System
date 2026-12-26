@@ -1,7 +1,9 @@
 /** Where each product sold without GPS starts, in the order a company with several of them opens them. */
 const PRODUCT_HOMES: readonly { module: string; permission: string; route: string }[] = [
   { module: 'TRAVEL_AGENCY', permission: 'Travel.View', route: '/travel' },
-  { module: 'CARGO_CLEARANCE', permission: 'Cargo.View', route: '/cargo-clearance' }
+  { module: 'CARGO_CLEARANCE', permission: 'Cargo.View', route: '/cargo-clearance' },
+  // A dispatcher works with bilties and has no access to the customs pages.
+  { module: 'CARGO_CLEARANCE', permission: 'Cargo.Consignments.View', route: '/cargo' }
 ];
 
 /** Modules that make `/dashboard` (the fleet dashboard) the company's home. */

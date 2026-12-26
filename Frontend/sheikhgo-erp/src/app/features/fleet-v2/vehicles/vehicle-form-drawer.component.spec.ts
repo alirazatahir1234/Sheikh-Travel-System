@@ -286,6 +286,11 @@ describe('VehicleFormDrawerComponent (the fields the old vehicle form had)', () 
       expect(errors({ imei: 'old-id', trackerLinked: true }, { edit: true, maxYear: 2027 }).imei).toBeUndefined();
     });
 
+    it('takes a payload above 0 up to the API limit, or none', () => {
+      for (const ok of [null, 0.5, 9000, 200_000]) expect(errors({ payloadKg: ok }).payload).withContext(String(ok)).toBeUndefined();
+      for (const bad of [0, -1, 200_001]) expect(errors({ payloadKg: bad }).payload).withContext(String(bad)).toBe('Payload must be more than 0 and at most 200,000 kg.');
+    });
+
     it('uses the API year range (1950 to next year), whole seats 1–100 and an odometer that fits', () => {
       expect(errors({ year: 1965 })).toEqual({});
       expect(errors({ year: 1949 }).year).toBe('Year must be between 1950 and 2027.');

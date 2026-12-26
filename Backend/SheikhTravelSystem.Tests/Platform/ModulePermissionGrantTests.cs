@@ -40,11 +40,12 @@ public class ModulePermissionGrantTests
     [Fact]
     public void Grant_map_covers_exactly_the_opt_in_modules_outside_the_role_templates()
     {
-        ModulePermissionGrants.Modules.Should().BeEquivalentTo(
-            [TenantModuleCatalog.TravelAgencyModuleCode, TenantModuleCatalog.RentalModuleCode, TenantModuleCatalog.CargoClearanceModuleCode]);
+        ModulePermissionGrants.Modules.Should().BeEquivalentTo([
+            TenantModuleCatalog.TravelAgencyModuleCode, TenantModuleCatalog.RentalModuleCode, TenantModuleCatalog.CargoClearanceModuleCode]);
         ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.TravelAgencyModuleCode).Should().BeEquivalentTo(TravelPermissions.All);
         ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.RentalModuleCode).Should().BeEquivalentTo(RentalPermissions.All);
-        ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.CargoClearanceModuleCode).Should().BeEquivalentTo(CargoClearancePermissions.All);
+        ModulePermissionGrants.PermissionsFor(TenantModuleCatalog.CargoClearanceModuleCode).Should()
+            .BeEquivalentTo([.. CargoClearancePermissions.All, .. CargoTransportPermissions.All]);
         ModulePermissionGrants.PermissionsFor("FLEET").Should().BeEmpty();
         ModulePermissionGrants.Roles.Should().BeEquivalentTo(["TENANT_ADMIN", "OWNER"]);
     }
@@ -91,7 +92,7 @@ public class ModulePermissionGrantTests
         ModulePermissionGrants.NewlyDisabled(["FLEET", "GPS"], ["GPS"]).Should().BeEmpty("modules without a grant are ignored");
 
         ModulePermissionGrants.CodesToRevoke([TenantModuleCatalog.CargoClearanceModuleCode], after)
-            .Should().BeEquivalentTo(CargoClearancePermissions.All);
+            .Should().BeEquivalentTo([.. CargoClearancePermissions.All, .. CargoTransportPermissions.All]);
         ModulePermissionGrants.CodesToRevoke([TenantModuleCatalog.CargoClearanceModuleCode], [TenantModuleCatalog.CargoClearanceModuleCode])
             .Should().BeEmpty("a code still granted by an enabled module is kept");
     }

@@ -12,6 +12,7 @@ describe('productHome', () => {
   it('opens the product a company bought without GPS', () => {
     expect(productHome(['DASHBOARD', 'ACCESS', 'TRAVEL_AGENCY'], all)).toBe('/travel');
     expect(productHome(['DASHBOARD', 'ACCESS', 'CARGO_CLEARANCE'], all)).toBe('/cargo-clearance');
+    expect(productHome(['DASHBOARD', 'ACCESS', 'CARGO_CLEARANCE'], only('Cargo.Consignments.View'))).toBe('/cargo');
   });
 
   it('opens the product the user may see when the company has both', () => {

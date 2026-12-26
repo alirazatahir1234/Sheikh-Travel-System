@@ -185,6 +185,29 @@ public class MenuBuilderQueriesTests
             .Which.Items.Should().ContainSingle(i => i.Route == "/platform/tenants");
     }
 
+    /// <summary>No built-in workspace lists the cargo module, so without its exception owners and dispatchers never see it.</summary>
+    [Theory]
+    [InlineData("DISPATCHER", true, new[] { "/cargo" })]
+    [InlineData("ACCOUNTANT", true, new[] { "/cargo" })]
+    [InlineData("OWNER", true, new[] { "/cargo", "/cargo-clearance" })]
+    [InlineData("OWNER", false, new string[0])]
+    public void Bilties_show_in_every_workspace_when_the_company_has_cargo_and_the_role_may_see_them(string role, bool companyHasCargo, string[] expected)
+    {
+        var modules = new List<MenuBuilderQueries.ModuleRow> { new(17, "Cargo", "cargo-clearance", "box", 60, true, "Cargo & Customs", null, true) };
+        var menus = new List<MenuBuilderQueries.MenuRow>
+        {
+            new(1, 17, null, "Bilties", "/cargo", "box", "Cargo.Consignments.View", 1, true, "Bilties", null, null, true, null, "CARGO_CLEARANCE", false),
+            new(2, 17, null, "Cargo Dashboard", "/cargo-clearance", "box", "Cargo.View", 2, true, "Cargo Dashboard", null, null, true, null, "CARGO_CLEARANCE", false),
+        };
+        string[] enabled = companyHasCargo ? ["dashboard", "cargo-clearance"] : ["dashboard"];
+
+        var menu = MenuBuilderQueries.BuildUserMenu(
+            modules, menus, role == "OWNER" ? ["Cargo.Consignments.View", "Cargo.View"] : new HashSet<string> { "Cargo.Consignments.View" }, enabled,
+            new Dictionary<string, bool>(), workspaceModuleKeys: ["operations", "fleet", "dashboard"]);
+
+        MenuBuilderQueries.FilterByPrimaryRole(menu, role).SelectMany(m => m.Items).Select(i => i.Route).Should().BeEquivalentTo(expected);
+    }
+
     [Fact]
     public void BuildUserMenu_omits_alerts_sidebar_module_and_route_even_when_visible_in_db()
     {

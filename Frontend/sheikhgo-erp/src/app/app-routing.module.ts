@@ -306,6 +306,20 @@ const routes: Routes = [
         .then(m => m.VehicleActivityReportPage),
   },
 
+  // Cargo pages without the ERP sidebar: the scanned code of a printed bilty (it asks to sign in first and
+  // then opens the bilty), and the papers. Before the shell, whose `cargo` pages would claim the paths.
+  {
+    path: 'cargo/q/:code',
+    loadComponent: () => import('./features/cargo/bilties/scan.page').then(m => m.CargoScanPage),
+    title: 'Bilty'
+  },
+  {
+    path: 'cargo/print',
+    canActivate: [authGuard, permissionGuard],
+    data: { permissions: ['Cargo.Consignments.View'], modules: ['cargo-clearance'] },
+    loadChildren: () => import('./features/cargo/cargo.routes').then(m => m.CARGO_PRINT_ROUTES)
+  },
+
   // Authenticated ERP shell
   {
     path: '',
@@ -368,6 +382,12 @@ const routes: Routes = [
         canActivate: [permissionGuard],
         data: { permissions: ['Travel.View'], modules: ['travel-agency'] },
         loadChildren: () => import('./features/travel-nexus/travel-nexus.routes').then(m => m.TRAVEL_NEXUS_ROUTES)
+      },
+      {
+        path: 'cargo',
+        canActivate: [permissionGuard],
+        data: { permissions: ['Cargo.Consignments.View'], modules: ['cargo-clearance'] },
+        loadChildren: () => import('./features/cargo/cargo.routes').then(m => m.CARGO_ROUTES)
       },
       {
         path: 'cargo-clearance',

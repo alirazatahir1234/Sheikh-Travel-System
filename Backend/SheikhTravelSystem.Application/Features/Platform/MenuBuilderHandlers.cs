@@ -262,6 +262,11 @@ public static class MenuBuilderQueries
             var path = (route ?? string.Empty).Split('?')[0].Trim();
             if (string.IsNullOrEmpty(path)) return false;
 
+            // Bilties: any role an administrator gives Cargo.Consignments.View (items are already filtered by it).
+            if (path.Equals("/cargo", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/cargo/", StringComparison.OrdinalIgnoreCase))
+                return true;
+
             // SuperAdmin-only routes
             if (path.StartsWith("/gps-tracking/commands", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("/platform/tenants", StringComparison.OrdinalIgnoreCase)

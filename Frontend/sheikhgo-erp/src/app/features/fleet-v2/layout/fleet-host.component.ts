@@ -19,7 +19,7 @@ import { TenantService } from '../core/tenant.service';
       <main class="page-body">
         <div class="card card-pad pick">
           <h2>Pick a company</h2>
-          <p class="muted">You are signed in as a platform user. Choose a company in the header to open its fleet.</p>
+          <p class="muted">You are signed in as a platform user. Choose a company in the header to open its {{ opens }}.</p>
         </div>
       </main>
     } @else {
@@ -31,6 +31,8 @@ import { TenantService } from '../core/tenant.service';
 })
 export class FleetHostComponent {
   readonly tenant = inject(TenantService);
+  /** What the pages under this host show; the cargo routes say "bilties". */
+  readonly opens: string = inject(ActivatedRoute).snapshot.data['opens'] ?? 'fleet';
 
   constructor() {
     // A link for one company carries ?tenantId=<id> (platform admin → company → Vehicles / Drivers, as the old

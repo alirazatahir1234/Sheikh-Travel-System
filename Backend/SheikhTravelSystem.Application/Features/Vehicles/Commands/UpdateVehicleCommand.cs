@@ -48,6 +48,7 @@ public class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehicleComm
         RuleFor(x => x.Vehicle.CurrentMileage)
             .LessThanOrEqualTo(VehicleFieldLimits.MaxMileage)
             .WithMessage(VehicleFieldRules.MileageMessage);
+        RuleFor(x => x.Vehicle.PayloadKg).Must(VehicleFieldRules.IsPayload).WithMessage(VehicleFieldRules.PayloadMessage);
 
         // Sizes only here. They are the column sizes, so no stored row is over them. What a value may contain,
         // and the odometer floor, depend on the stored row: the handler checks them (UpdateVehicleChangedValueValidator).

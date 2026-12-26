@@ -97,6 +97,7 @@ public static class PermissionPolicyRegistration
             .Concat(RentalPermissions.All)
             .Concat(TravelPermissions.All)
             .Concat(CargoClearancePermissions.All)
+            .Concat(CargoTransportPermissions.All)
             .Concat(GuardianPermissions.AllPolicies))
         {
             options.AddPolicy(permission, policy =>

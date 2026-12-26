@@ -88,6 +88,8 @@ export interface CreateVehicleData {
   fuelAverage?: number | null;
   /** Odometer, km; maintenance due by mileage uses it. */
   currentMileage?: number | null;
+  /** Most weight it may carry, in kg; loading cargo checks it. */
+  payloadKg?: number | null;
   chassisNo?: string | null; engineNo?: string | null;
   purchaseDate?: string | null; purchasePrice?: number | null; purchaseCurrencyCode?: string | null;
   insuranceExpiryDate?: string | null;

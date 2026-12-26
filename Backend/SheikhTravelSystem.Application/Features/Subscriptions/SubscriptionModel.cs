@@ -153,6 +153,12 @@ public sealed record SubscriptionState(
     /// <summary>Paid modules next to the plan, on this subscription's cycle and in its currency.</summary>
     public IReadOnlyList<SubscriptionAddOn> AddOns { get; init; } = [];
 
+    /// <summary>False on a flat plan without Fleet: a cargo company writes down its own vehicles and pays the same however many there are.</summary>
+    public bool CountsVehicles { get; init; } = true;
+
+    /// <summary>The vehicles that count against <see cref="LicensedUnits"/>.</summary>
+    public int CountedUnits => CountsVehicles ? UnitsInUse : 0;
+
     /// <summary>The renewal invoice of the period after the current one is already out.</summary>
     public bool NextPeriodInvoiced { get; init; }
 

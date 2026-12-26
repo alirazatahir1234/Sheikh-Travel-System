@@ -43,6 +43,7 @@ public class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleComm
         RuleFor(x => x.Vehicle.CurrentMileage)
             .InclusiveBetween(0m, VehicleFieldLimits.MaxMileage)
             .WithMessage(VehicleFieldRules.MileageMessage);
+        RuleFor(x => x.Vehicle.PayloadKg).Must(VehicleFieldRules.IsPayload).WithMessage(VehicleFieldRules.PayloadMessage);
 
         RuleFor(x => x.Vehicle.Name).Must(VehicleFieldRules.IsPlainText).WithMessage(VehicleFieldRules.PlainTextMessage("Vehicle name"));
         RuleFor(x => x.Vehicle.RegistrationNumber).Must(VehicleFieldRules.IsPlainPlate).WithMessage(VehicleFieldRules.PlainTextMessage("Registration number"));
