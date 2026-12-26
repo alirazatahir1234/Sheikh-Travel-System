@@ -58,6 +58,17 @@ public sealed class SubscriptionModuleChoice(ISubscriptionRepository repository,
             return $"{names} {(paidSwitchedOff.Count == 1 ? "is a paid add-on" : "are paid add-ons")}. End it on Subscriptions > Entitlements.";
         }
 
+        if (toSwitchOff.Count > 0 && data.State.PlanVersionId is { } versionId
+            && await repository.GetPlanVersionDetailAsync(versionId, ct) is { } version)
+        {
+            var required = PlanVerticalRules.RequiredFor(version.PlanGroup).Intersect(toSwitchOff, StringComparer.OrdinalIgnoreCase).ToList();
+            if (required.Count > 0)
+            {
+                return $"{string.Join(", ", required.Select(SubscriptionLabels.Module))} is what the {data.State.PlanName} plan is for, " +
+                       "so it cannot be switched off. Change the plan instead.";
+            }
+        }
+
         if (planModulesOnly)
         {
             // Strip always-on from both sides: they stay whatever happens.

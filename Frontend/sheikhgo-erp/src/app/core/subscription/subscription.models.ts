@@ -526,6 +526,19 @@ export interface PlanMatrixCell { planCode: string; state: 'Included' | 'AddOn' 
 export interface PlanMatrixRow { code: string; name: string; group: string; cells: PlanMatrixCell[]; }
 export interface PlanModuleOption { code: string; name: string; group: string; }
 
+/** GET platform/plans/verticals: a kind of business a plan is made for, with the modules it starts with. */
+export interface PlanVertical {
+  code: string;
+  displayName: string;
+  description: string;
+  sortOrder: number;
+  includedModuleCodes: string[];
+  addOnModuleCodes: string[];
+  requiredModuleCodes: string[];
+  /** Enterprise only: the verticals it can be composed of. */
+  includedVerticals: string[];
+}
+
 export interface PlanCatalog {
   plans: PlanCard[];
   matrix: PlanMatrixRow[];

@@ -178,6 +178,39 @@
                  autocomplete="off" [ngModel]="newName" (ngModelChange)="onNewNameChange($event)" />
         </div>
         <div class="sgs-field">
+          <label for="sgs-new-vertical">Kind of business *</label>
+          @if (verticalsError()) {
+            <div class="sgs-error" role="alert">{{ verticalsError() }} <button type="button" class="sgs-link" (click)="loadVerticals()">Try again</button></div>
+          } @else {
+            <select id="sgs-new-vertical" class="sgs-select" [ngModel]="newVertical()" (ngModelChange)="onVerticalChange($event)"
+                    [disabled]="!verticals().length" aria-describedby="sgs-new-vertical-help">
+              @for (v of verticals(); track v.code) { <option [value]="v.code">{{ v.displayName }}</option> }
+            </select>
+            <span class="help" id="sgs-new-vertical-help">{{ selectedVertical()?.description ?? 'Loading…' }}</span>
+          }
+        </div>
+        @if (composable().length) {
+          <div class="sgs-field" role="group" aria-label="Businesses in this plan">
+            <span class="label">Businesses in this plan *</span>
+            @for (v of composable(); track v.code) {
+              <label class="sgs-check">
+                <input type="checkbox" [checked]="pickedVerticals().includes(v.code)" (change)="togglePicked(v.code, $any($event.target).checked)" /> {{ v.displayName }}
+              </label>
+            }
+          </div>
+        }
+        @if (starting().modules.length) {
+          <div class="sgs-field">
+            <span class="label">Starts with</span>
+            <div style="display:flex;flex-wrap:wrap;gap:4px">@for (m of starting().modules; track m) { <span class="sgs-tag good">{{ moduleName(m) }}</span> }</div>
+            @if (starting().addOns.length) {
+              <span class="label" style="margin-top:8px">Paid add-ons offered</span>
+              <div style="display:flex;flex-wrap:wrap;gap:4px">@for (m of starting().addOns; track m) { <span class="sgs-tag">{{ moduleName(m) }}</span> }</div>
+            }
+            <span class="help">You can change every module on the next screen.</span>
+          </div>
+        }
+        <div class="sgs-field">
           <label for="sgs-new-desc">Description</label>
           <textarea id="sgs-new-desc" name="newPlanDescription" class="sgs-textarea" rows="2" maxlength="300" [(ngModel)]="newDescription"></textarea>
         </div>

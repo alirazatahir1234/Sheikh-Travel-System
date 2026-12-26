@@ -89,6 +89,10 @@ public sealed class AddSubscriptionOverrideCommandHandler(ISubscriptionRepositor
                 throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is already a paid module of this company.");
             if (request.Kind == OverrideRecord.KindRemoveModule && !inPlan)
                 throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is not part of the plan, so there is nothing to remove.");
+            if (request.Kind == OverrideRecord.KindRemoveModule && data.State.PlanVersionId is { } versionId
+                && await repository.GetPlanVersionDetailAsync(versionId, ct) is { } plan
+                && PlanVerticalRules.RequiredFor(plan.PlanGroup).Contains(key, StringComparer.OrdinalIgnoreCase))
+                throw new SubscriptionRuleException($"{SubscriptionLabels.Module(key)} is what the {plan.PlanName} plan is for, so it cannot be removed. Change the plan instead.");
         }
 
         // Two-person rule: a module added for more than 30 days waits for a second approver.

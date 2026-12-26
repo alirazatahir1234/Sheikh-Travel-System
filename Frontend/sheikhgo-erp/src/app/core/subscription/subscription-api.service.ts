@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ActivityEntry, BillingPage, DeviceLicencesPage, EntitlementsPage, InvoiceDocument, LifecycleRunStats,
-  MigrationReviewRow, MyEntitlements, MySubscription, OverrideKind, PlanCatalog, PlanVersionDraft,
+  MigrationReviewRow, MyEntitlements, MySubscription, OverrideKind, PlanCatalog, PlanVertical, PlanVersionDraft,
   PlanVersionEditor, PublishApplyMode, SubscriptionActionBody, SubscriptionActionResult,
   SubscriptionBillingCycle, SubscriptionsPage, TenantSubscription
 } from './subscription.models';
@@ -178,6 +178,10 @@ export class SubscriptionApiService {
 
   getCatalog(): Observable<PlanCatalog> {
     return this.http.get<PlanCatalog>(this.plans);
+  }
+
+  getPlanVerticals(): Observable<PlanVertical[]> {
+    return this.http.get<PlanVertical[]>(`${this.plans}/verticals`);
   }
 
   getPlanVersion(planVersionId: number): Observable<PlanVersionEditor> {

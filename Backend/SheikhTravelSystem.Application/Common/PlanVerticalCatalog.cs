@@ -1,16 +1,10 @@
 namespace SheikhTravelSystem.Application.Common;
 
 /// <summary>
-/// Business verticals a subscription plan can belong to. A vertical decides which product modules
-/// a fresh plan ships with by default, which are offered as add-ons, and (for Enterprise) which
-/// other verticals compose into it. Shared/Platform modules (<see cref="ModuleBand.Shared"/> and
-/// <see cref="ModuleBand.Platform"/>) are not owned by a vertical.
+/// The kinds of business a subscription plan is made for. A vertical decides which modules a new plan
+/// starts with, which it offers as add-ons and, for Enterprise, which other verticals it can be composed
+/// of. Served by <c>GET api/platform/plans/verticals</c>; the rules are in <see cref="PlanVerticalRules"/>.
 /// </summary>
-/// <remarks>
-/// Pure, read-only catalog; safe to call from any layer. New verticals land here as a single edit —
-/// the New Plan modal, Plan Editor, migration backfill and the <c>GET /api/platform/subscriptions/verticals</c>
-/// endpoint all pick them up with no further code changes.
-/// </remarks>
 public static class PlanVerticalCatalog
 {
     public const string FleetTrackingCode = "FLEET_TRACKING";

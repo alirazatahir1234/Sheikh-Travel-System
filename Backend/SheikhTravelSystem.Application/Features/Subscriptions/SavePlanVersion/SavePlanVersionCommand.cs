@@ -91,6 +91,9 @@ public sealed class SavePlanVersionCommandHandler(ISubscriptionRepository reposi
                     .ToList()
             };
 
+        if (draft is not null && PlanVerticalRules.Problem(draft.PlanGroup, draft.Modules) is { } problem)
+            throw new SubscriptionRuleException(problem);
+
         if (request.PlanVersionId is { } versionId)
         {
             await repository.SaveDraftVersionAsync(versionId, draft!, context.Actor, ct);

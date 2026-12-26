@@ -4,8 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import {
-  PlanCard, PlanCatalog, PlanLimit, PlanVersion, PlanVersionDraft, SUBSCRIPTION_PERMISSIONS
+  PlanCard, PlanCatalog, PlanLimit, PlanVersion, PlanVersionDraft, PlanVertical, SUBSCRIPTION_PERMISSIONS
 } from '../../../core/subscription/subscription.models';
+import { startingModules } from '../../../core/subscription/plan-vertical.util';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { formatMoney, formatNumber, subscriptionErrorMessage } from '../../../core/subscription/subscription.util';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -44,6 +45,22 @@ export class PlanCatalogPage implements OnInit {
   newDescription = '';
   newCurrency = '';
   private codeManuallyEdited = false;
+
+  /** What kind of business the plan is for; it decides the modules the draft starts with. */
+  readonly verticals = signal<PlanVertical[]>([]);
+  readonly verticalsError = signal<string | null>(null);
+  readonly newVertical = signal('');
+  readonly pickedVerticals = signal<string[]>([]);
+  readonly selectedVertical = computed(() => this.verticals().find(v => v.code === this.newVertical()) ?? null);
+  /** The verticals to pick from when the selected one (Enterprise) is composed of others. */
+  readonly composable = computed(() => {
+    const parts = this.selectedVertical()?.includedVerticals ?? [];
+    return this.verticals().filter(v => parts.includes(v.code));
+  });
+  readonly starting = computed(() => {
+    const vertical = this.selectedVertical();
+    return vertical ? startingModules(vertical, this.pickedVerticals(), this.verticals()) : { modules: [], addOns: [] };
+  });
 
   readonly livePlans = computed(() => (this.catalog()?.plans ?? []).filter(p => !p.isArchived));
   readonly archivedPlans = computed(() => (this.catalog()?.plans ?? []).filter(p => p.isArchived));
@@ -206,7 +223,36 @@ export class PlanCatalogPage implements OnInit {
     // The currency other plans bill in is the likely choice; it is shown and can be changed.
     this.newCurrency = this.livePlans().find(p => p.current)?.current?.currencyCode ?? '';
     this.newError.set(null);
+    this.newVertical.set(this.verticals()[0]?.code ?? '');
+    this.pickedVerticals.set([]);
     this.newOpen.set(true);
+    if (!this.verticals().length) this.loadVerticals();
+  }
+
+  loadVerticals(): void {
+    this.verticalsError.set(null);
+    this.api.getPlanVerticals().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: verticals => {
+        this.verticals.set(verticals);
+        if (!this.newVertical()) this.newVertical.set(verticals[0]?.code ?? '');
+      },
+      error: err => this.verticalsError.set(subscriptionErrorMessage(err, 'The kinds of business could not be loaded.'))
+    });
+  }
+
+  onVerticalChange(code: string): void {
+    this.newVertical.set(code);
+    this.pickedVerticals.set([]);
+    this.newError.set(null);
+  }
+
+  togglePicked(code: string, picked: boolean): void {
+    this.pickedVerticals.update(codes => picked ? [...codes, code] : codes.filter(c => c !== code));
+    this.newError.set(null);
+  }
+
+  moduleName(code: string): string {
+    return this.catalog()?.moduleOptions?.find(m => m.code === code)?.name ?? code;
   }
 
   onNewNameChange(name: string): void {
@@ -238,6 +284,13 @@ export class PlanCatalogPage implements OnInit {
     if (!code || !this.newName.trim()) { this.newError.set('A code and a name are required.'); return; }
     if (!/^[A-Z]{3}$/.test(currency)) { this.newError.set('Enter the billing currency as a three-letter code, for example PKR.'); return; }
 
+    const vertical = this.selectedVertical();
+    if (!vertical) { this.newError.set('Choose what kind of business the plan is for.'); return; }
+    if (this.composable().length && !this.pickedVerticals().length) {
+      this.newError.set(`Pick at least one business for the ${vertical.displayName} plan.`);
+      return;
+    }
+
     const template = this.livePlans().find(p => p.current)?.current;
     const draft: PlanVersionDraft = {
       pricingModel: 'PerUnit',
@@ -258,13 +311,12 @@ export class PlanCatalogPage implements OnInit {
       suspendedIngestDays: template?.suspendedIngestDays ?? 30,
       retentionDays: template?.retentionDays ?? 90,
       reminderDays: template?.reminderDays ?? [-7, -3, 0],
-      planGroup: template?.planGroup ?? 'Standard',
+      planGroup: vertical.code,
       allowSelfUpgrade: false,
       allowSelfDowngrade: false,
       changeNotes: null,
-      // The API adds the core modules every plan has.
-      modules: ['DASHBOARD'],
-      addOnModules: [],
+      modules: this.starting().modules,
+      addOnModules: this.starting().addOns,
       limits: []
     };
 

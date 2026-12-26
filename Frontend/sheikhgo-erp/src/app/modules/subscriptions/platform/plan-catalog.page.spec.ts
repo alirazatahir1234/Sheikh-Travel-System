@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
-import { PlanCatalog } from '../../../core/subscription/subscription.models';
+import { PlanCatalog, PlanVertical } from '../../../core/subscription/subscription.models';
 import { SubscriptionApiService } from '../../../core/subscription/subscription-api.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { PlanCatalogPage } from './plan-catalog.page';
@@ -50,6 +50,17 @@ const CATALOG = {
   matrix: []
 } as unknown as PlanCatalog;
 
+const vertical = (code: string, included: string[], addOns: string[], parts: string[] = []): PlanVertical => ({
+  code, displayName: code, description: `About ${code}`, sortOrder: 1,
+  includedModuleCodes: included, addOnModuleCodes: addOns, requiredModuleCodes: [], includedVerticals: parts
+});
+
+const VERTICALS = [
+  vertical('FLEET_TRACKING', ['DASHBOARD', 'GPS', 'FLEET'], ['CRM', 'AI']),
+  vertical('RENTAL', ['DASHBOARD', 'FLEET', 'RENTAL', 'CRM'], ['GPS']),
+  vertical('ENTERPRISE', ['DASHBOARD', 'GPS', 'RENTAL'], ['AI'], ['FLEET_TRACKING', 'RENTAL'])
+];
+
 describe('PlanCatalogPage: New plan modal', () => {
   let api: jasmine.SpyObj<SubscriptionApiService>;
   let auth: jasmine.SpyObj<AuthService>;
@@ -58,9 +69,10 @@ describe('PlanCatalogPage: New plan modal', () => {
   let fixture: ComponentFixture<PlanCatalogPage>;
 
   beforeEach(() => {
-    api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', ['getCatalog', 'createPlan']);
+    api = jasmine.createSpyObj<SubscriptionApiService>('SubscriptionApiService', ['getCatalog', 'createPlan', 'getPlanVerticals']);
     api.getCatalog.and.returnValue(of(CATALOG));
     api.createPlan.and.returnValue(of(42));
+    api.getPlanVerticals.and.returnValue(of(VERTICALS));
 
     auth = jasmine.createSpyObj<AuthService>('AuthService', ['hasPermission']);
     auth.hasPermission.and.returnValue(true);
@@ -114,5 +126,53 @@ describe('PlanCatalogPage: New plan modal', () => {
     expect(name).toBe('Rental System Only -Starter');
     expect(component.newError()).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/platform/plans/versions', 42]);
+  });
+
+  const draft = () => api.createPlan.calls.mostRecent().args[3];
+
+  it('starts a rental plan with rental modules and offers GPS as an add-on', () => {
+    const component = fixture.componentInstance;
+    component.openNew();
+    component.onNewNameChange('Rental Basic');
+    component.onVerticalChange('RENTAL');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('About RENTAL');
+
+    component.createPlan();
+    expect(draft().planGroup).toBe('RENTAL');
+    expect(draft().modules).toEqual(['DASHBOARD', 'FLEET', 'RENTAL', 'CRM']);
+    expect(draft().addOnModules).toEqual(['GPS']);
+  });
+
+  it('composes an Enterprise plan from the picked businesses and needs at least one', () => {
+    const component = fixture.componentInstance;
+    component.openNew();
+    component.onNewNameChange('Group');
+    component.onVerticalChange('ENTERPRISE');
+    component.createPlan();
+    expect(api.createPlan).not.toHaveBeenCalled();
+    expect(component.newError()).toContain('at least one');
+
+    component.togglePicked('FLEET_TRACKING', true);
+    component.togglePicked('RENTAL', true);
+    component.createPlan();
+    expect(draft().modules).toEqual(['DASHBOARD', 'GPS', 'FLEET', 'RENTAL', 'CRM']);
+    // CRM and GPS are included already, so only AI is left to sell.
+    expect(draft().addOnModules).toEqual(['AI']);
+  });
+
+  it('does not create a plan when the kinds of business could not be loaded, and can try again', () => {
+    api.getPlanVerticals.and.returnValue(throwError(() => new Error('down')));
+    const component = fixture.componentInstance;
+    component.openNew();
+    component.onNewNameChange('Rental Basic');
+    component.createPlan();
+    expect(api.createPlan).not.toHaveBeenCalled();
+    expect(component.verticalsError()).toBeTruthy();
+
+    api.getPlanVerticals.and.returnValue(of(VERTICALS));
+    component.loadVerticals();
+    component.createPlan();
+    expect(api.createPlan).toHaveBeenCalledTimes(1);
   });
 });
