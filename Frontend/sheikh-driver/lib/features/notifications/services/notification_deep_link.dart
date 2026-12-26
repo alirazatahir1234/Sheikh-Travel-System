@@ -72,14 +72,11 @@ class NotificationDeepLink {
     final t = (type ?? '').toLowerCase();
     final m = (module ?? '').toLowerCase();
 
-    // An SOS reference is a driver-SOS id or a vehicle id depending on who
-    // raised it, so open the SOS screen, which lists driver and tracker SOS.
-    if (t.contains('sos') || m.contains('sos')) {
-      return forDriver ? '/notifications' : '/alerts/sos';
-    }
-
-    if (m.contains('alert')) {
+    if (t.contains('sos') || m.contains('sos') || m.contains('alert')) {
       if (forDriver) return '/notifications';
+      // An SOS reference is a driver-SOS id or a vehicle id depending on who
+      // raised it, so open the SOS screen, which lists driver and tracker SOS.
+      if (t.contains('sos') || m.contains('sos')) return '/alerts/sos';
       if (referenceId != null && referenceId > 0) return '/alerts/$referenceId';
       return '/alerts';
     }
