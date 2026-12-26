@@ -2475,6 +2475,144 @@ class AppLocalizationsUr extends AppLocalizations {
       'ابھی کوئی درجہ بندی نہیں۔ ڈرائیور سفر مکمل کریں گے تو اسکور یہاں نظر آئیں گے۔';
 
   @override
+  String get ratingExcellent => 'بہترین';
+
+  @override
+  String get ratingFair => 'مناسب';
+
+  @override
+  String get ratingPoor => 'کمزور';
+
+  @override
+  String get drivingAnomalies => 'غیر معمولی ڈرائیونگ';
+
+  @override
+  String get anomalySpeedDrop => 'رفتار میں اچانک کمی';
+
+  @override
+  String get anomalyOffRoute => 'راستے سے ہٹ کر';
+
+  @override
+  String get anomalyNightArea => 'رات کو نئے علاقے میں ڈرائیونگ';
+
+  @override
+  String get anomalyOther => 'غیر معمولی ڈرائیونگ';
+
+  @override
+  String get anomaliesToReview => 'جائزہ باقی';
+
+  @override
+  String get markReviewed => 'جائزہ مکمل کریں';
+
+  @override
+  String get reviewed => 'جائزہ مکمل';
+
+  @override
+  String get noAnomalies => 'کوئی غیر معمولی ڈرائیونگ نہیں';
+
+  @override
+  String get noAnomaliesHint =>
+      'رفتار میں اچانک کمی، راستے سے ہٹنا اور رات کے غیر معمولی سفر یہاں نظر آئیں گے۔';
+
+  @override
+  String get sosAlertsTitle => 'ایس او ایس الرٹس';
+
+  @override
+  String get sosNeedsHelp => 'مدد درکار';
+
+  @override
+  String get noOpenSos => 'کوئی کھلا ایس او ایس نہیں';
+
+  @override
+  String get noOpenSosHint =>
+      'جب ڈرائیور ایس او ایس دبائے گا تو یہاں نظر آئے گا۔';
+
+  @override
+  String get noResolvedSos => 'ابھی کوئی حل شدہ ایس او ایس نہیں';
+
+  @override
+  String get sosFromTrackers => 'ٹریکر کا ایس او ایس بٹن';
+
+  @override
+  String sosResponder(Object p0) {
+    return 'مدد کرنے والا: $p0';
+  }
+
+  @override
+  String get sosNoLocation => 'مقام موصول نہیں ہوا';
+
+  @override
+  String get sosResolveConfirm =>
+      'یہ ایس او ایس صرف تب حل کریں جب ڈرائیور محفوظ ہو۔';
+
+  @override
+  String get sosMarkedResolved => 'ایس او ایس حل ہو گیا';
+
+  @override
+  String get clientLinkTitle => 'گاہک کے لیے ٹریکنگ لنک';
+
+  @override
+  String get clientLinkHint =>
+      'گاہک لاگ اِن کیے بغیر یہ سفر لائیو دیکھ سکتا ہے۔';
+
+  @override
+  String get clientLinkValidFor => 'مدت';
+
+  @override
+  String clientLinkHours(Object p0) {
+    return '$p0 گھنٹے';
+  }
+
+  @override
+  String get clientLinkCreate => 'لنک بنائیں';
+
+  @override
+  String get clientLinkCreateNew => 'نیا لنک بنائیں';
+
+  @override
+  String get clientLinkReplaces => 'نیا لنک بننے پر پرانا لنک بند ہو جائے گا۔';
+
+  @override
+  String get clientLinkCopy => 'کاپی کریں';
+
+  @override
+  String get clientLinkShare => 'شیئر کریں';
+
+  @override
+  String get clientLinkCopied => 'لنک کاپی ہو گیا';
+
+  @override
+  String get clientLinkStop => 'لنک بند کریں';
+
+  @override
+  String get clientLinkStopConfirm => 'گاہک یہ لنک دوبارہ نہیں کھول سکے گا۔';
+
+  @override
+  String get clientLinkStopped => 'لنک بند ہو گیا';
+
+  @override
+  String get clientLinkCannotShow =>
+      'یہ لنک دوبارہ نہیں دکھایا جا سکتا۔ نیا لنک بنائیں۔';
+
+  @override
+  String clientLinkShareText(Object p0) {
+    return 'اپنا سفر لائیو دیکھیں: $p0';
+  }
+
+  @override
+  String get mediaAccessOff =>
+      'اس ایپ کے لیے کیمرا یا تصاویر کی اجازت بند ہے۔ سیٹنگز میں جا کر کھولیں۔';
+
+  @override
+  String get receiptPhoto => 'رسید کی تصویر';
+
+  @override
+  String get cannotLoadImage => 'تصویر لوڈ نہیں ہو سکی';
+
+  @override
+  String get couldNotOpenMaps => 'نقشہ نہیں کھل سکا';
+
+  @override
   String get ownerEarnings => 'مالک کی آمدنی';
 
   @override
@@ -4683,142 +4821,4 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get noGpsStill =>
       'ابھی بھی GPS ٹریکنگ نہیں ہے۔ شامل کرنے کے لیے اپنے ایڈمن سے کہیں۔';
-
-  @override
-  String get ratingExcellent => 'بہترین';
-
-  @override
-  String get ratingFair => 'مناسب';
-
-  @override
-  String get ratingPoor => 'کمزور';
-
-  @override
-  String get drivingAnomalies => 'غیر معمولی ڈرائیونگ';
-
-  @override
-  String get anomalySpeedDrop => 'رفتار میں اچانک کمی';
-
-  @override
-  String get anomalyOffRoute => 'راستے سے ہٹ کر';
-
-  @override
-  String get anomalyNightArea => 'رات کو نئے علاقے میں ڈرائیونگ';
-
-  @override
-  String get anomalyOther => 'غیر معمولی ڈرائیونگ';
-
-  @override
-  String get anomaliesToReview => 'جائزہ باقی';
-
-  @override
-  String get markReviewed => 'جائزہ مکمل کریں';
-
-  @override
-  String get reviewed => 'جائزہ مکمل';
-
-  @override
-  String get noAnomalies => 'کوئی غیر معمولی ڈرائیونگ نہیں';
-
-  @override
-  String get noAnomaliesHint =>
-      'رفتار میں اچانک کمی، راستے سے ہٹنا اور رات کے غیر معمولی سفر یہاں نظر آئیں گے۔';
-
-  @override
-  String get sosAlertsTitle => 'ایس او ایس الرٹس';
-
-  @override
-  String get sosNeedsHelp => 'مدد درکار';
-
-  @override
-  String get noOpenSos => 'کوئی کھلا ایس او ایس نہیں';
-
-  @override
-  String get noOpenSosHint =>
-      'جب ڈرائیور ایس او ایس دبائے گا تو یہاں نظر آئے گا۔';
-
-  @override
-  String get noResolvedSos => 'ابھی کوئی حل شدہ ایس او ایس نہیں';
-
-  @override
-  String get sosFromTrackers => 'ٹریکر کا ایس او ایس بٹن';
-
-  @override
-  String sosResponder(Object p0) {
-    return 'مدد کرنے والا: $p0';
-  }
-
-  @override
-  String get sosNoLocation => 'مقام موصول نہیں ہوا';
-
-  @override
-  String get sosResolveConfirm =>
-      'یہ ایس او ایس صرف تب حل کریں جب ڈرائیور محفوظ ہو۔';
-
-  @override
-  String get sosMarkedResolved => 'ایس او ایس حل ہو گیا';
-
-  @override
-  String get clientLinkTitle => 'گاہک کے لیے ٹریکنگ لنک';
-
-  @override
-  String get clientLinkHint =>
-      'گاہک لاگ اِن کیے بغیر یہ سفر لائیو دیکھ سکتا ہے۔';
-
-  @override
-  String get clientLinkValidFor => 'مدت';
-
-  @override
-  String clientLinkHours(Object p0) {
-    return '$p0 گھنٹے';
-  }
-
-  @override
-  String get clientLinkCreate => 'لنک بنائیں';
-
-  @override
-  String get clientLinkCreateNew => 'نیا لنک بنائیں';
-
-  @override
-  String get clientLinkReplaces => 'نیا لنک بننے پر پرانا لنک بند ہو جائے گا۔';
-
-  @override
-  String get clientLinkCopy => 'کاپی کریں';
-
-  @override
-  String get clientLinkShare => 'شیئر کریں';
-
-  @override
-  String get clientLinkCopied => 'لنک کاپی ہو گیا';
-
-  @override
-  String get clientLinkStop => 'لنک بند کریں';
-
-  @override
-  String get clientLinkStopConfirm => 'گاہک یہ لنک دوبارہ نہیں کھول سکے گا۔';
-
-  @override
-  String get clientLinkStopped => 'لنک بند ہو گیا';
-
-  @override
-  String get clientLinkCannotShow =>
-      'یہ لنک دوبارہ نہیں دکھایا جا سکتا۔ نیا لنک بنائیں۔';
-
-  @override
-  String clientLinkShareText(Object p0) {
-    return 'اپنا سفر لائیو دیکھیں: $p0';
-  }
-
-  @override
-  String get mediaAccessOff =>
-      'اس ایپ کے لیے کیمرا یا تصاویر کی اجازت بند ہے۔ سیٹنگز میں جا کر کھولیں۔';
-
-  @override
-  String get receiptPhoto => 'رسید کی تصویر';
-
-  @override
-  String get cannotLoadImage => 'تصویر لوڈ نہیں ہو سکی';
-
-  @override
-  String get couldNotOpenMaps => 'نقشہ نہیں کھل سکا';
 }
