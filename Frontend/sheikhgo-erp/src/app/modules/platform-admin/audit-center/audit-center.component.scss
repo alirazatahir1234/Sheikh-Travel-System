@@ -311,6 +311,16 @@
   .muted {
     opacity: 0.75;
   }
+
+  // Phone: filter rail stacks one per row, Filter + Reset buttons grow to 42px with equal flex.
+  @media (max-width: 640px) {
+    .filters { flex-direction: column; align-items: stretch; }
+    .filters label.grow { flex: 1 1 100%; }
+    .filters .filter-actions { width: 100%; }
+    .filter-actions > button { min-height: 42px; flex: 1 1 auto; }
+    .quick-ranges { gap: 6px; }
+    .chip-btn { min-height: 36px; padding: 6px 10px; }
+  }
 }
 
 .drawer {

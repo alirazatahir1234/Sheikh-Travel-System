@@ -35,6 +35,10 @@ export interface InvoiceFilter {
   bookingId?: number | null;
   tripId?: number | null;
   customerId?: number | null;
+  /** Issued-at lower bound as `yyyy-MM-dd`; the backend treats it as the start of that day in UTC. */
+  issuedFrom?: string | null;
+  /** Issued-at upper bound as `yyyy-MM-dd`; the backend treats it as inclusive (end-of-day). */
+  issuedTo?: string | null;
 }
 
 export interface InvoiceBillingSummary {

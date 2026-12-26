@@ -24,13 +24,51 @@
   }
 }
 
-.tenant-switcher__retry {
+.tenant-switcher__retry,
+.tenant-switcher__status-link {
   flex-shrink: 0;
   margin-left: 4px;
+}
+
+// Read by screen readers through the select's aria-describedby; sighted users get the tooltip.
+.tenant-switcher__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (max-width: 767px) {
   .tenant-switcher {
     max-width: 148px;
+  }
+
+  // No room beside the 148px field on a phone; the tooltip and description still explain the status.
+  .tenant-switcher__status-link {
+    display: none;
+  }
+}
+
+// On an iPhone-SE-width phone the AI chip, bell and user chip sit beside the switcher — shrink the
+// field so the AI chip doesn't get pushed off screen. The company name still ellipses cleanly, and
+// the tooltip covers the full name on tap-and-hold.
+@media (max-width: 480px) {
+  .tenant-switcher {
+    max-width: 112px;
+  }
+
+  .tenant-switcher__field {
+    font-size: 12px;
+
+    ::ng-deep .mat-mdc-form-field-infix {
+      min-height: 36px;
+      padding-top: 6px;
+      padding-bottom: 6px;
+    }
   }
 }

@@ -12,7 +12,8 @@ import {
 /** Lifecycle actions by their route segment under `/platform/subscriptions/{tenantId}/`. */
 export type SubscriptionActionRoute =
   | 'start-trial' | 'activate' | 'suspend' | 'reactivate' | 'extend' | 'change-plan'
-  | 'cancel' | 'undo-cancel' | 'auto-renew' | 'terminate' | 'terminate/reject';
+  | 'cancel' | 'undo-cancel' | 'auto-renew' | 'terminate' | 'terminate/reject'
+  | 'paid-modules/add' | 'paid-modules/end';
 
 /** The actions the API can preview (`…/preview` stores nothing). */
 export const PREVIEWABLE_ACTIONS: readonly SubscriptionActionRoute[] =

@@ -16,6 +16,13 @@ export class AuthService {
   private readonly userKey = 'current_user';
   private readonly homeRouteKey = 'home_route';
   private readonly loginAtKey = 'session_login_at';
+  /** The sign-in email, kept only for a user who ticked "Remember me". */
+  private readonly rememberedEmailKey = 'sg_remembered_email';
+  /**
+   * Written by builds whose "Remember me" box was ticked by default, so its presence was never
+   * the user's own choice. It is dropped, not migrated.
+   */
+  private readonly legacyRememberedEmailKey = 'stb_last_email';
 
   private currentUserSubject = new BehaviorSubject<LoginResponse | null>(this.getStoredUser());
   currentUser$ = this.currentUserSubject.asObservable();
@@ -113,6 +120,40 @@ export class AuthService {
       normalized = '/dashboard';
     }
     localStorage.setItem(this.homeRouteKey, normalized);
+  }
+
+  /** The email to pre-fill on the sign-in form, or null when the user did not ask to be remembered. */
+  getRememberedEmail(): string | null {
+    try {
+      localStorage.removeItem(this.legacyRememberedEmailKey);
+      return localStorage.getItem(this.rememberedEmailKey)?.trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Remember the sign-in email for next time, or forget it (null / empty). */
+  setRememberedEmail(email: string | null | undefined): void {
+    const cleaned = (email || '').trim();
+    try {
+      localStorage.removeItem(this.legacyRememberedEmailKey);
+      if (cleaned) {
+        localStorage.setItem(this.rememberedEmailKey, cleaned);
+      } else {
+        localStorage.removeItem(this.rememberedEmailKey);
+      }
+    } catch {
+      /* storage unavailable (private mode): nothing is remembered */
+    }
+  }
+
+  /**
+   * The user chose to sign out. Unlike a session that merely ran out (`logout`), this also
+   * forgets the remembered email, so the next person at this browser does not see it.
+   */
+  signOut(): void {
+    this.setRememberedEmail(null);
+    this.logout();
   }
 
   logout(): void {

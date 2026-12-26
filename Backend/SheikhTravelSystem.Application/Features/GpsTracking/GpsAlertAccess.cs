@@ -5,6 +5,52 @@ namespace SheikhTravelSystem.Application.Features.GpsTracking;
 
 internal static class GpsAlertAccess
 {
+    // Operational alerts seen by anyone responsible for the fleet's day-to-day running:
+    // owners, fleet managers and GPS operators get the same picture (different roles only
+    // control acknowledge/resolve permissions, not visibility).
+    private static readonly string[] OperationalAlerts =
+    [
+        // Speed and driving behaviour
+        "speed_exceeded", "overspeed", "road_speed_exceeded",
+        "harsh_braking", "harsh_acceleration", "harsh_cornering",
+        "idle_vehicle", "route_deviation",
+
+        // Ignition
+        "ignition_on", "ignition_off",
+        "unauthorized_ignition", "unauthorized_movement",
+
+        // Power and battery
+        "power_cut", "low_battery", "battery", "battery_alert", "disconnected",
+
+        // Connectivity (network loss) and recovery
+        "offline", "gps_offline", "vehicle_offline", "device_offline",
+        "online", "gps_online", "device_online",
+
+        // GPS signal health (device online but no / unreliable fix)
+        "gps_lost", "gps_signal_loss", "gps_unreliable", "gps_not_fixed", "gps_spoofing_anomaly",
+
+        // Security
+        "sos", "panic",
+        "tamper", "tampered", "tampering",
+        "tow",
+
+        // Geofence (includes after-hours exits, missed arrivals, dwell/idle inside a zone)
+        "geofence_enter", "geofence_exit",
+        "geofence_after_hours_exit", "after_hours", "after_hours_exit",
+        "geofence_not_arrived", "not_arrived",
+        "geofence_dwell", "dwell", "geofence_idle", "geofence_overspeed",
+
+        // Fuel
+        "fuel_theft", "fuel_fraud", "fuel_station_stop",
+
+        // Mechanical / papers
+        "engine_fault", "maintenance_due",
+        "inspection_failed", "inspection_required",
+
+        // Driver + assignment
+        "driver_assigned"
+    ];
+
     private static readonly IReadOnlyDictionary<string, HashSet<string>> RoleEventTypes =
         new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase)
         {
@@ -22,33 +68,9 @@ internal static class GpsAlertAccess
                 "offline", "gps_offline", "vehicle_offline", "device_offline", "booking_cancellation",
                 "eta_delay", "vehicle_arrived", "vehicle_departed"
             ],
-            ["GPS_OPERATOR"] =
-            [
-                "speed_exceeded", "overspeed", "road_speed_exceeded", "harsh_braking", "harsh_acceleration",
-                "ignition_on", "ignition_off", "power_cut", "low_battery",
-                "offline", "gps_offline", "vehicle_offline", "device_offline",
-                "online", "gps_online", "device_online", "tow",
-                "geofence_enter", "geofence_exit",
-                "sos", "idle_vehicle", "fuel_theft", "engine_fault"
-            ],
-            ["OWNER"] =
-            [
-                "speed_exceeded", "overspeed", "road_speed_exceeded", "harsh_braking", "harsh_acceleration",
-                "ignition_on", "ignition_off", "power_cut", "low_battery",
-                "offline", "gps_offline", "vehicle_offline", "device_offline",
-                "online", "gps_online", "device_online", "tow",
-                "geofence_enter", "geofence_exit",
-                "sos", "idle_vehicle", "fuel_theft", "engine_fault"
-            ],
-            ["FLEET_MANAGER"] =
-            [
-                "speed_exceeded", "overspeed", "road_speed_exceeded", "harsh_braking", "harsh_acceleration",
-                "engine_fault", "fuel_theft", "low_battery",
-                "offline", "gps_offline", "vehicle_offline", "device_offline",
-                "online", "gps_online", "device_online",
-                "maintenance_due", "geofence_enter", "geofence_exit", "idle_vehicle",
-                "ignition_on", "ignition_off", "driver_assigned", "inspection_failed"
-            ],
+            ["GPS_OPERATOR"] = new HashSet<string>(OperationalAlerts, StringComparer.OrdinalIgnoreCase),
+            ["OWNER"] = new HashSet<string>(OperationalAlerts, StringComparer.OrdinalIgnoreCase),
+            ["FLEET_MANAGER"] = new HashSet<string>(OperationalAlerts, StringComparer.OrdinalIgnoreCase),
             ["DRIVER_MANAGER"] =
             [
                 "driver_late", "driver_absent", "training_due", "license_expiry",

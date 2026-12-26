@@ -61,6 +61,8 @@ public class DeleteBranchCommandHandler(IPlatformRepository platformRepository, 
     public async Task<ApiResponse<bool>> Handle(DeleteBranchCommand request, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
+        OrganizationDeleteRules.EnsureBranchCanBeDeleted(
+            await platformRepository.GetBranchUsageAsync(tenantId, request.Id, cancellationToken));
         var affected = await platformRepository.DeleteBranchAsync(tenantId, request.Id, cancellationToken);
         if (affected == 0) throw new NotFoundException("Branch", request.Id);
         return ApiResponse<bool>.SuccessResponse(true, "Branch deleted.");
@@ -114,6 +116,8 @@ public class DeleteDepartmentCommandHandler(IPlatformRepository platformReposito
     public async Task<ApiResponse<bool>> Handle(DeleteDepartmentCommand request, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
+        OrganizationDeleteRules.EnsureDepartmentCanBeDeleted(
+            await platformRepository.GetDepartmentUsageAsync(tenantId, request.Id, cancellationToken));
         var affected = await platformRepository.DeleteDepartmentAsync(tenantId, request.Id, cancellationToken);
         if (affected == 0) throw new NotFoundException("Department", request.Id);
         return ApiResponse<bool>.SuccessResponse(true, "Department deleted.");
@@ -699,7 +703,9 @@ public class DeleteBranchForTenantCommandHandler(IPlatformRepository platformRep
     public async Task<ApiResponse<bool>> Handle(DeleteBranchForTenantCommand request, CancellationToken cancellationToken)
     {
         platformScope.EnsureTenantAccess(request.TenantId);
-        await platformRepository.UnassignDepartmentsFromBranchAsync(request.TenantId, request.BranchId, cancellationToken);
+        OrganizationDeleteRules.EnsureBranchCanBeDeleted(
+            await platformRepository.GetBranchUsageAsync(request.TenantId, request.BranchId, cancellationToken));
+        // The branch's departments are unassigned inside the delete, in the same transaction.
         var affected = await platformRepository.DeleteBranchAsync(request.TenantId, request.BranchId, cancellationToken);
         if (affected == 0) throw new NotFoundException("Branch", request.BranchId);
         return ApiResponse<bool>.SuccessResponse(true, "Branch deleted.");
@@ -759,6 +765,8 @@ public class DeleteDepartmentForTenantCommandHandler(IPlatformRepository platfor
     public async Task<ApiResponse<bool>> Handle(DeleteDepartmentForTenantCommand request, CancellationToken cancellationToken)
     {
         platformScope.EnsureTenantAccess(request.TenantId);
+        OrganizationDeleteRules.EnsureDepartmentCanBeDeleted(
+            await platformRepository.GetDepartmentUsageAsync(request.TenantId, request.DepartmentId, cancellationToken));
         var affected = await platformRepository.DeleteDepartmentAsync(request.TenantId, request.DepartmentId, cancellationToken);
         if (affected == 0) throw new NotFoundException("Department", request.DepartmentId);
         return ApiResponse<bool>.SuccessResponse(true, "Department deleted.");
@@ -1104,7 +1112,7 @@ public class SetTenantModulesCommandHandler(
                 $"Cannot enable module(s): {string.Join(", ", rejected)}. Only Active catalog modules can be toggled.");
         }
 
-        // Core modules (GPS) are always-on — merge + expand dependencies (FLEET → DASHBOARD).
+        // The foundation (dashboard, access) is always on — merge + expand dependencies (GPS → FLEET).
         var moduleCodes = ModuleRegistrySeed.ExpandToggleableWithDependencies(
             requested.Concat(TenantModuleCatalog.CoreModuleCodes));
 

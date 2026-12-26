@@ -14,6 +14,7 @@ import { Subject, takeUntil } from 'rxjs';
 import { OrganizationHierarchyService } from '../../services/organization-hierarchy.service';
 import { ViewMode, OrganizationNode, Department } from '../../models/organization.models';
 import { UiToastService } from '../../../../shared/components/ui/toast/ui-toast.service';
+import { UiConfirmService } from '../../../../shared/components/ui/confirm-dialog/ui-confirm.service';
 import { apiErrorMessage } from '../../../../core/utils/api-error.util';
 import { AuthService } from '../../../../core/services/auth.service';
 import { TenantContextService } from '../../../../core/services/tenant-context.service';
@@ -285,6 +286,7 @@ export class HierarchyConfigurationComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(UiToastService);
+  private readonly confirmDialog = inject(UiConfirmService);
   private readonly auth = inject(AuthService);
   private readonly tenantContext = inject(TenantContextService);
   protected readonly orgService = inject(OrganizationHierarchyService);
@@ -455,13 +457,18 @@ export class HierarchyConfigurationComponent implements OnInit, OnDestroy {
     if (!this.requireBranchManage()) return;
     const branch = this.orgService.selectedBranch();
     if (!branch) return;
-    if (!confirm(`Delete branch "${branch.name}"? Departments under this branch will become unassigned.`)) {
-      return;
-    }
 
-    this.orgService.deleteBranch(branch.id).subscribe({
-      next: () => this.toast.success('Branch deleted.'),
-      error: (err) => this.toast.error(apiErrorMessage(err, 'Failed to delete branch.')),
+    // UX-03: use the styled Material-based confirm dialog instead of the native browser prompt,
+    // so delete confirmations match every other destructive action in the ERP.
+    void this.confirmDialog.confirmDelete(
+      `Delete branch "${branch.name}"? Departments under this branch will become unassigned.`,
+      'Delete branch'
+    ).then((ok) => {
+      if (!ok) return;
+      this.orgService.deleteBranch(branch.id).subscribe({
+        next: () => this.toast.success('Branch deleted.'),
+        error: (err) => this.toast.error(apiErrorMessage(err, 'Failed to delete branch.')),
+      });
     });
   }
 
@@ -646,10 +653,16 @@ export class HierarchyConfigurationComponent implements OnInit, OnDestroy {
           break;
         case 'delete':
           if (!this.requireDepartmentManage()) return;
-          if (!confirm(`Delete department "${dept.name}"?`)) return;
-          this.orgService.deleteDepartment(dept.id).subscribe({
-            next: () => this.toast.success('Department deleted.'),
-            error: (err) => this.toast.error(apiErrorMessage(err, 'Failed to delete department.')),
+          // UX-03: match the styled delete dialog used elsewhere in the ERP.
+          void this.confirmDialog.confirmDelete(
+            `Delete department "${dept.name}"?`,
+            'Delete department'
+          ).then((ok) => {
+            if (!ok) return;
+            this.orgService.deleteDepartment(dept.id).subscribe({
+              next: () => this.toast.success('Department deleted.'),
+              error: (err) => this.toast.error(apiErrorMessage(err, 'Failed to delete department.')),
+            });
           });
           break;
         case 'assign-users':

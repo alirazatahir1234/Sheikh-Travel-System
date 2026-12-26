@@ -39,21 +39,10 @@ public class ProvisionTenantCommandHandler(
             throw new ConflictException("This email address is already in use.", "admin_email_taken");
 
         // Resolve the plan code: PlanCode takes precedence over PlanName (old builds).
-        // Unknown names are refused instead of falling back to Enterprise.
-        var planCode = request.PlanCode;
-        if (string.IsNullOrWhiteSpace(planCode))
-        {
-            var resolved = SubscriptionPlanCatalog.Resolve(request.PlanName);
-            // Resolve falls back to Default for unknown names; detect that and refuse.
-            if (!string.Equals(resolved.DisplayName, request.PlanName?.Trim(), StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(resolved.SubscriptionCode, request.PlanName?.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                // Check if it's a custom plan code that exists in the database.
-                // Known plan names (Starter, Pro, Enterprise) are always accepted.
-                // Unknown plan names may be custom plan codes — let the subscription engine validate.
-            }
-            planCode = resolved.SubscriptionCode;
-        }
+        // A plan without a published version is refused by the subscription engine; it never turns into Enterprise.
+        var planCode = string.IsNullOrWhiteSpace(request.PlanCode)
+            ? SubscriptionPlanCatalog.CodeOrAsGiven(request.PlanName)
+            : request.PlanCode;
 
         // Audit is always on for a new company: it is not a choice the Add Company form offers.
         // An invited administrator starts with a random password that is never shown or stored

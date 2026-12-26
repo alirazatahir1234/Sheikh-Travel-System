@@ -1,3 +1,4 @@
+using SheikhTravelSystem.Application.Common;
 using SheikhTravelSystem.Application.Features.Subscriptions.Rules;
 
 namespace SheikhTravelSystem.Application.Features.Subscriptions;
@@ -71,7 +72,8 @@ public static class EntitlementBuilder
             data.OldestOpenInvoiceNumber is { } number && data.OldestOpenInvoiceDueOn is { } due
                 ? new BannerInvoice(number, data.OldestOpenInvoiceBalance, state.CurrencyCode, due)
                 : null,
-            state.Outstanding, state.CurrencyCode);
+            state.Outstanding, state.CurrencyCode,
+            hasGps: licensed.Contains(TenantModuleCatalog.GpsModuleCode));
 
         return new Entitlements(
             state.TenantId, state.Status, access, licensed, modules, Limits(data, today), banner,
@@ -83,10 +85,11 @@ public static class EntitlementBuilder
     public static IReadOnlySet<string> LicensedModules(EntitlementData data, DateOnly today)
     {
         var inForce = data.Overrides.Where(o => o.IsInForce(today)).ToList();
-        return EntitlementResolver.LicensedModules(
-            data.PlanModules.Where(m => !m.IsAddOn).Select(m => m.ModuleCode),
+        return TenantModuleCatalog.WithProductRules(EntitlementResolver.LicensedModules(
+            data.PlanModules.Where(m => !m.IsAddOn).Select(m => m.ModuleCode)
+                .Concat(data.State.AddOns.Where(a => a.IsInForce(today)).Select(a => a.ModuleCode)),
             inForce.Where(o => o.Kind == OverrideRecord.KindAddModule).Select(o => o.Key),
-            inForce.Where(o => o.Kind == OverrideRecord.KindRemoveModule).Select(o => o.Key));
+            inForce.Where(o => o.Kind == OverrideRecord.KindRemoveModule).Select(o => o.Key)));
     }
 
     public static IReadOnlyDictionary<string, LimitUsage> Limits(EntitlementData data, DateOnly today)
@@ -96,12 +99,15 @@ public static class EntitlementBuilder
             .GroupBy(o => o.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.Id).First(), StringComparer.OrdinalIgnoreCase);
         var planLimits = data.PlanLimits.ToDictionary(l => l.LimitKey, StringComparer.OrdinalIgnoreCase);
-        var units = data.State.LicensedUnits;
+        // Vehicles and GPS devices are counted only for a company that has the module they belong to.
+        var licensed = LicensedModules(data, today);
+        var vehicles = licensed.Contains(TenantModuleCatalog.FleetModuleCode) ? data.State.LicensedUnits : 0;
+        var devices = licensed.Contains(TenantModuleCatalog.GpsModuleCode) ? data.State.LicensedUnits : 0;
 
         var limits = new Dictionary<string, LimitUsage>(StringComparer.OrdinalIgnoreCase)
         {
-            [EntitlementResolver.LimitVehicles] = new(data.Usage.Vehicles, units, units, "SubscriptionUnits", true),
-            [EntitlementResolver.LimitGpsDevices] = new(data.Usage.GpsDevices, units, units, "SubscriptionUnits", true)
+            [EntitlementResolver.LimitVehicles] = new(data.Usage.Vehicles, vehicles, vehicles, "SubscriptionUnits", true),
+            [EntitlementResolver.LimitGpsDevices] = new(data.Usage.GpsDevices, devices, devices, "SubscriptionUnits", true)
         };
 
         foreach (var key in EntitlementResolver.PlanLimitKeys)

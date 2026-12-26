@@ -132,7 +132,7 @@ export class ModuleManagementComponent implements OnInit, OnDestroy {
   }
 
   isCoreModule(module: ModuleStatus): boolean {
-    return module.isCoreAlwaysOn === true || module.code?.toUpperCase() === 'GPS';
+    return module.isCoreAlwaysOn === true;
   }
 
   /** Catalog enableability (ignores RBAC) — used for dirty-state and dependency walks. */
@@ -226,9 +226,9 @@ export class ModuleManagementComponent implements OnInit, OnDestroy {
     this.overview = overview;
     this.modules = overview.modules.map(m => ({
       ...m,
-      // Core GPS is always shown enabled in admin UI.
-      isEnabled: m.isCoreAlwaysOn || m.code?.toUpperCase() === 'GPS' ? true : m.isEnabled,
-      isInstalled: m.isCoreAlwaysOn || m.code?.toUpperCase() === 'GPS' ? true : m.isInstalled
+      // The foundation (dashboard, users and roles) is always shown enabled. GPS is sold as a product.
+      isEnabled: m.isCoreAlwaysOn ? true : m.isEnabled,
+      isInstalled: m.isCoreAlwaysOn ? true : m.isInstalled
     }));
     this.originalEnabled = new Set(
       this.modules.filter(m => m.isEnabled && this.isEnableable(m)).map(m => m.code)
@@ -349,7 +349,7 @@ export class ModuleManagementComponent implements OnInit, OnDestroy {
     if (!this.overview || this.saving || !this.hasChanges || !this.canManage) return;
 
     const tenantId = this.overview.tenantId;
-    // Core modules (GPS) are forced server-side; omit from payload toggles.
+    // Core modules are forced server-side; omit from payload toggles.
     const enabledCodes = this.modules
       .filter(m => m.isEnabled && (this.isEnableable(m) || this.isCoreModule(m)))
       .map(m => m.code);

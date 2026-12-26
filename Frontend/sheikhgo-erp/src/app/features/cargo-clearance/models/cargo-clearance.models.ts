@@ -21,6 +21,9 @@ export type CargoShipmentStatus =
 export type CargoTaskPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
 export type CargoTaskStatus = 'Open' | 'InProgress' | 'Completed' | 'Cancelled';
 
+/** The plan module the Cargo API requires (TenantModuleCatalog.CargoClearanceModuleCode). */
+export const CARGO_MODULE_CODE = 'CARGO_CLEARANCE';
+
 export const CARGO_PERMISSIONS = {
   view: 'Cargo.View',
   manage: 'Cargo.Manage',

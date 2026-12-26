@@ -341,6 +341,35 @@ describe('TenantDetailComponent', () => {
     expect(component.form.valid).toBeTrue();
   });
 
+  describe('modules without GPS', () => {
+    const selected = (): string[] => component.form.controls.moduleCodes.value ?? [];
+
+    it('shows a TravelNexus company as it is: GPS is not forced on', () => {
+      setup({ ...savedCompany(), moduleCodes: ['TRAVEL_AGENCY'] });
+
+      expect(selected()).toEqual(['TRAVEL_AGENCY', 'DASHBOARD', 'ACCESS']);
+      expect(component.isModuleSelected('GPS')).toBeFalse();
+      expect(component.isCoreModule('GPS')).toBeFalse();
+      expect(component.moduleLockReason('ALERTS')).toBe('Alerts need GPS');
+    });
+
+    it('brings Fleet with GPS, and takes the alerts away with it', () => {
+      setup({ ...savedCompany(), moduleCodes: ['TRAVEL_AGENCY'] });
+
+      component.toggleModule('GPS');
+      expect(selected()).toContain('FLEET');
+      expect(component.moduleLockReason('FLEET')).toBe('Included with GPS and Rental');
+
+      component.toggleModule('ALERTS');
+      component.toggleModule('ALERT_SOS');
+      expect(selected()).toContain('ALERT_SOS');
+
+      component.toggleModule('GPS');
+      expect(selected().filter(c => c.startsWith('ALERT'))).toEqual([]);
+      expect(component.isModuleLocked('FLEET')).toBeFalse();
+    });
+  });
+
   describe('company record', () => {
     const record = {
       legalName: 'Gulf Fleet (Pvt) Ltd',

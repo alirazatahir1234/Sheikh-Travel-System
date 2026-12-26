@@ -13,7 +13,9 @@ public record GetInvoicesQuery(
     string? PaymentStatus = null,
     int? BookingId = null,
     int? TripId = null,
-    int? CustomerId = null
+    int? CustomerId = null,
+    DateTime? IssuedFrom = null,
+    DateTime? IssuedTo = null
 ) : IRequest<ApiResponse<PagedResult<InvoiceDto>>>;
 
 public class GetInvoicesQueryHandler(
@@ -40,6 +42,8 @@ public class GetInvoicesQueryHandler(
             request.BookingId,
             request.TripId,
             request.CustomerId,
+            request.IssuedFrom,
+            request.IssuedTo,
             scope,
             cancellationToken);
         return ApiResponse<PagedResult<InvoiceDto>>.SuccessResponse(result);

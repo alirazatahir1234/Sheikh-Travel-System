@@ -246,6 +246,24 @@ const COLS_KEY = 'sg.fleet.register.cols';
     .dis { opacity: .4; pointer-events: none; }
     .pager { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; font-size: 13px; color: var(--sg-muted); }
     .pg { display: flex; align-items: center; gap: 8px; }
+    /* Phone: stack the filter rail so the plate search gets the full width and the pop-up filter
+       buttons line up on a second row. Popovers slide to the left edge with an 8px gutter so they
+       don't clip against the page border. */
+    @media (max-width: 640px) {
+      .filters { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 8px; }
+      .grow { max-width: none; height: 42px; }
+      .filters .select { height: 42px; }
+      .filters .pop-wrap { width: 100%; }
+      .filters .pop-wrap > .btn { width: 100%; }
+      .filters .spacer { display: none; }
+      .pop { left: 8px; right: 8px; min-width: 0; width: calc(100vw - 16px); max-width: 320px; }
+      .pop.right { left: 8px; right: auto; }
+      .pager { padding: 10px 12px; font-size: 12.5px; }
+      .pg { flex-wrap: wrap; gap: 6px; }
+      .views { padding: 10px 12px 0; }
+      .bulk { padding: 10px 12px; gap: 8px; font-size: 12.5px; }
+      .bulk button { min-height: 36px; padding: 0 12px; }
+    }
   `],
 })
 export class RegisterPage {

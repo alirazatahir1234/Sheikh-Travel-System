@@ -25,6 +25,20 @@ public interface IGpsSimAlertService
     Task<TrackerProvisioningResultDto> ProvisionDeviceSimRulesAsync(
         int tenantId, int? userId, int gpsDeviceId, bool sendViaGprs, CancellationToken ct = default);
 
+    /// <summary>Sync via GPRS for every Traccar-linked tracker of the company.</summary>
+    Task<TrackerProvisionAllResultDto> ProvisionAllDevicesAsync(int tenantId, int? userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Clears every authorized SOS and CENTER number on the trackers linked to
+    /// <paramref name="vehicleId"/> in <paramref name="oldTenantId"/>, and marks the
+    /// vehicle's <c>CustomerAlertContacts</c> rows as not synced. Used on vehicle
+    /// tenant/company transfer so the old owner's numbers stop receiving firmware
+    /// SMS from the new owner's vehicle. Traccar dispatch failures do not throw —
+    /// the audit event records which commands went out and which did not.
+    /// </summary>
+    Task<TrackerAuthorizedNumbersClearResultDto> ClearDeviceAuthorizedNumbersAsync(
+        int oldTenantId, int vehicleId, int? userId, CancellationToken ct = default);
+
     /// <summary>
     /// The tracker's text replies to GPRS commands (newest 50, returned oldest first),
     /// optionally only those received at or after <paramref name="sinceUtc"/>.

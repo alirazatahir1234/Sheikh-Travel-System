@@ -84,13 +84,20 @@ public static class MenuBuilderQueries
             _ => true
         };
 
+    /// <summary>
+    /// Sidebar module gate. Fails closed: an unknown <paramref name="moduleKey"/> returns false,
+    /// so a new row in PlatformModules without an entry here is hidden until opted in — this is
+    /// what used to let Website, WhatsApp and the standalone products leak into every tenant.
+    /// </summary>
     public static bool IsNavModuleEnabled(string moduleKey, IReadOnlyList<string> enabled) =>
         moduleKey switch
         {
             "dashboard" => enabled.Contains("dashboard", StringComparer.OrdinalIgnoreCase),
             "operations" => enabled.Any(k => k is "trips"),
             "travel-fleet-operations" => enabled.Any(k => k is "bookings" or "routes" or "trips"),
-            "fleet" => enabled.Any(k => k is "vehicles" or "drivers" or "gps-tracking" or "fuel-logs" or "maintenance"),
+            "vehicle-rental" or "rental" => enabled.Contains("rental", StringComparer.OrdinalIgnoreCase),
+            "fleet" or "fleet-admin" => enabled.Any(k => k is "vehicles" or "drivers" or "gps-tracking" or "fuel-logs" or "maintenance"),
+            "gps-tracking" or "gps_tracking" => enabled.Contains("gps-tracking", StringComparer.OrdinalIgnoreCase),
             "customers" => enabled.Contains("customers", StringComparer.OrdinalIgnoreCase),
             "finance" => enabled.Contains("payments", StringComparer.OrdinalIgnoreCase),
             // GPS analytics pages (Driver Performance, Fleet Analytics) live under Analytics.
@@ -98,9 +105,39 @@ public static class MenuBuilderQueries
             "administration" => enabled.Any(k => k is "users" or "driver-allowance-rules" or "dashboard"),
             "organization" => enabled.Any(k => k is "users" or "driver-allowance-rules" or "organization" or "platform"),
             "access_control" => enabled.Any(k => k is "users" or "driver-allowance-rules" or "access_control"),
-            "platform" => true,
-            _ => true
+            // Platform-admin surfaces: these are hidden from operational tenants by the
+            // grantFullCatalog gate in GetUserMenuQueryHandler, not by the entitlement switch.
+            "platform" or "settings" or "system-settings" => true,
+            "whatsapp" => enabled.Contains("whatsapp", StringComparer.OrdinalIgnoreCase),
+            "website" => enabled.Contains("website", StringComparer.OrdinalIgnoreCase),
+            "travel-nexus" => enabled.Contains(TenantModuleCatalog.TravelAgencyLegacyKey, StringComparer.OrdinalIgnoreCase),
+            "cargo-clearance" => enabled.Contains(TenantModuleCatalog.CargoClearanceLegacyKey, StringComparer.OrdinalIgnoreCase),
+            _ => false
         };
+
+    /// <summary>
+    /// TravelNexus and Cargo &amp; Customs are products of their own. Whoever holds their permissions sees them:
+    /// neither the fleet workspace of the company nor the role-domain lists below know these screens.
+    /// </summary>
+    private static bool IsStandaloneProductNav(string moduleKey) =>
+        moduleKey.Equals("travel-nexus", StringComparison.OrdinalIgnoreCase)
+        || moduleKey.Equals("cargo-clearance", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Allowance rules sit under Access Control, which every company has, but they are about drivers:
+    /// the API refuses them without FLEET, so the link is not offered either.
+    /// </summary>
+    private static bool HasFleetForRoute(string? route, IReadOnlyList<string> enabled) =>
+        enabled.Count == 0
+        || !IsUnder((route ?? string.Empty).Split('?')[0].Trim(), "/driver-allowance-rules")
+        || TenantModuleCatalog.IsEntitled(TenantModuleCatalog.FleetModuleCode, enabled);
+
+    private static bool IsStandaloneProductRoute(string path) =>
+        IsUnder(path, "/travel") || IsUnder(path, "/cargo-clearance");
+
+    private static bool IsUnder(string path, string root) =>
+        path.Equals(root, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase);
 
     public static string Slugify(string value) =>
         value.Trim().ToLowerInvariant().Replace(' ', '-').Replace('&', '-');
@@ -140,12 +177,14 @@ public static class MenuBuilderQueries
                 continue;
             // Soft workspace focus: hide modules outside the workspace ModuleKeys when list is non-empty.
             if (softFocus && !focusKeys!.Contains(module.ModuleKey, StringComparer.OrdinalIgnoreCase)
-                && !string.Equals(module.ModuleKey, "platform", StringComparison.OrdinalIgnoreCase))
+                && !string.Equals(module.ModuleKey, "platform", StringComparison.OrdinalIgnoreCase)
+                && !IsStandaloneProductNav(module.ModuleKey))
                 continue;
 
             var items = menus
                 .Where(m => m.ModuleId == module.Id && m.IsActive && m.Visible)
                 .Where(m => !IsAlertsSidebarRoute(m.Route))
+                .Where(m => grantFullCatalog || HasFleetForRoute(m.Route, enabledModules))
                 .Where(m => grantFullCatalog
                     || string.IsNullOrEmpty(m.PermissionCode)
                     || permissionSet.Contains(m.PermissionCode))
@@ -236,6 +275,10 @@ public static class MenuBuilderQueries
             {
                 return false;
             }
+
+            // The item is only here because the user holds its permission (see BuildUserMenu). Drivers and
+            // GPS operators keep their own few screens, as in the ERP (isRouteAllowedForPrimaryRole).
+            if (IsStandaloneProductRoute(path) && roleCode is not ("DRIVER" or "GPS_OPERATOR")) return true;
 
             return roleCode switch
             {

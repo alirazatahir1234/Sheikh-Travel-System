@@ -11,6 +11,7 @@ using SheikhTravelSystem.Application.Features.Ocr.DTOs;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(DriverPermissions.DriverCreate)]
 public class OcrController(
     IIdentityOcrService ocrService,

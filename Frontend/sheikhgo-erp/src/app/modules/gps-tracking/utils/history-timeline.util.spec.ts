@@ -11,6 +11,7 @@ import {
   formatRangeEdge,
   formatTimeRange,
   hiddenStopCount,
+  isStandstill,
   nextStandstill,
   placeLabel,
   previousStandstill,
@@ -33,6 +34,8 @@ import {
   fixtureRoute,
   fixtureTimeline
 } from './history-timeline.fixture';
+import { HistoryTimeline, HistoryTimelineSegment } from '../../../core/models/gps-tracking.model';
+import { activityBlocks } from './history-playback.util';
 
 const ALL_DAYS = new Set(['2026-11-19', '2026-11-20', '2026-11-21']);
 
@@ -399,5 +402,81 @@ describe('history-timeline.util — driven so far', () => {
       expect(km).toBeGreaterThanOrEqual(previous - 1e-9);
       previous = km;
     }
+  });
+});
+
+describe('history-timeline.util — no data (tracker silent while the vehicle was running)', () => {
+  /** The fixture with Friday's 4h 46m parking (s4) turned into a no-data period. */
+  function withNoData(): HistoryTimeline {
+    const t = fixtureTimeline();
+    const segments: HistoryTimelineSegment[] = t.segments.map(s =>
+      s.id === 's4' ? { ...s, id: 'n1', kind: 'no_data' } : s);
+    return { ...t, segments };
+  }
+
+  function rowsOf(timeline: HistoryTimeline, overrides: Partial<TimelineRowOptions> = {}): TimelineRow[] {
+    return buildTimelineRows(timeline, {
+      filter: 'all', hideStopsUnderMinutes: 5, openDays: ALL_DAYS, selectedId: null, zone: FIXTURE_ZONE, ...overrides
+    });
+  }
+
+  const noDataRows = (list: TimelineRow[]) =>
+    list.filter((r): r is TimelineSegmentRow => r.type === 'no_data');
+
+  it('is not a standstill', () => {
+    const gap = withNoData().segments.find(s => s.id === 'n1')!;
+    expect(isStandstill(gap)).toBeFalse();
+  });
+
+  it('is listed under All as "No data", never as parked, with no address of a stop', () => {
+    const list = noDataRows(rowsOf(withNoData()));
+    expect(list.length).toBe(1);
+    expect(list[0].title).toBe('No data 4h 46m');
+    expect(list[0].where).toBe('Tracker sent nothing');
+    expect(list[0].subtitle).not.toContain('Parked');
+    expect(list[0].whereFull).toContain('Last seen near');
+  });
+
+  it('is left out of the Stops and Trips filters and of the hidden-stop count', () => {
+    const timeline = withNoData();
+    expect(noDataRows(rowsOf(timeline, { filter: 'stops' })).length).toBe(0);
+    expect(noDataRows(rowsOf(timeline, { filter: 'trips' })).length).toBe(0);
+    expect(noDataRows(rowsOf(timeline, { hideStopsUnderMinutes: 600 })).length)
+      .toBe(1, 'the stop threshold does not hide missing data');
+    expect(hiddenStopCount(timeline.segments, 600)).toBe(hiddenStopCount(fixtureTimeline().segments, 600) - 1);
+  });
+
+  it('is skipped when stepping from stop to stop', () => {
+    const timeline = withNoData();
+    const next = nextStandstill(timeline, fixtureMs(1, 600));
+    expect(next?.id).toBe('s5', 'steps over the no-data period to the next real stop');
+  });
+
+  it('reads "No data" on the playback bar', () => {
+    const timeline = withNoData();
+    const blocks = activityBlocks(timeline.segments, { startMs: fixtureMs(1, 0), endMs: fixtureMs(2, 0) }, FIXTURE_ZONE);
+    const gap = blocks.find(b => b.id === 'n1')!;
+    expect(gap.kind).toBe('no_data');
+    expect(gap.label).toContain('No data: tracker sent nothing');
+  });
+
+  it('adds a No data cell to the strip, and the three shares still total 100', () => {
+    const kpis = buildKpis({
+      distanceKm: 293, drivingMinutes: 262, stoppedMinutes: 729, noDataMinutes: 449, windowMinutes: 1440,
+      tripCount: 4, stopCount: 1, parkingCount: 1, maxSpeedKmh: 114, avgSpeedKmh: 67.1, noSignalMinutes: 0
+    });
+    expect(kpis.map(k => k.label)).toEqual([
+      'Distance', 'Driving · 18%', 'Stopped · 51%', 'No data · 31%', 'Stops', 'Parking', 'Max speed', 'Avg speed'
+    ]);
+    expect(kpis.find(k => k.key === 'noData')!.value).toBe('7h 29m');
+  });
+
+  it('shows no No data cell when there is none, or on an older API', () => {
+    const base = {
+      distanceKm: 1, drivingMinutes: 60, stoppedMinutes: 1380, windowMinutes: 1440,
+      tripCount: 1, stopCount: 0, parkingCount: 0, maxSpeedKmh: 50, avgSpeedKmh: 50, noSignalMinutes: 0
+    };
+    expect(buildKpis({ ...base, noDataMinutes: 0 }).some(k => k.key === 'noData')).toBeFalse();
+    expect(buildKpis(base).some(k => k.key === 'noData')).toBeFalse();
   });
 });

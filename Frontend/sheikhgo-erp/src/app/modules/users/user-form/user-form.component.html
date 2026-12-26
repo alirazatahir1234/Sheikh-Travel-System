@@ -369,7 +369,9 @@
                 <mat-icon>security</mat-icon>
                 <div>
                   <strong>Security options</strong>
-                  <mat-checkbox formControlName="enableMfa">Enable MFA (when Security Center policy allows)</mat-checkbox>
+                  <!-- Multi-factor sign-in is not built yet: the box is shown switched off and cannot be ticked. -->
+                  <mat-checkbox disabled aria-describedby="user-mfa-unavailable">Enable MFA</mat-checkbox>
+                  <p id="user-mfa-unavailable" class="hint">Not available yet: multi-factor sign-in is not built, so nothing would be enforced.</p>
                 </div>
               </mat-card>
             </div>

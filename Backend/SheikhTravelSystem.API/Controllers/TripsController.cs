@@ -12,6 +12,7 @@ using SheikhTravelSystem.Domain.Enums;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.BookingsModuleCode, TenantModuleCatalog.TravelRoutesModuleCode, TenantModuleCatalog.FleetModuleCode, TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(OperationsPermissions.TripView)]
 [Route("api/trips")]
 public class TripsController : BaseApiController

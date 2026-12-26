@@ -422,6 +422,14 @@ export function isRouteAllowedForPrimaryRole(urlOrRoute: string, primaryRoleCode
     );
   }
 
+  // TravelNexus and Cargo & Customs are products of their own: the lists below name fleet screens only.
+  // Each of their routes asks for its own permission (Travel.*, Cargo.*), and that decides. Drivers and
+  // GPS operators keep their own few screens.
+  if (!['DRIVER', 'GPS_OPERATOR'].includes(role)
+    && ['/travel', '/cargo-clearance'].some(root => path === root || path.startsWith(`${root}/`))) {
+    return true;
+  }
+
   // SuperAdmin-only routes (never accessible to tenant roles, including TENANT_ADMIN / OWNER)
   // (/gps-tracking/commands is no longer listed here: the Command Center route is guarded by
   // Gps.CommandView, which tenant roles do not hold unless an administrator grants it.)

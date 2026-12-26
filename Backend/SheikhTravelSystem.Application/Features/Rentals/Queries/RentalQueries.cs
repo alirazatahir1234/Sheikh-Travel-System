@@ -15,6 +15,16 @@ public record GetRentalRatesQuery(
     string? RateType = null,
     bool? IsActive = null) : IRequest<ApiResponse<PagedResult<RentalRateDto>>>;
 
+public class GetRentalRatesQueryValidator : AbstractValidator<GetRentalRatesQuery>
+{
+    public GetRentalRatesQueryValidator()
+    {
+        // Page and page size go straight into OFFSET / FETCH: zero or a negative number fails in SQL Server.
+        RuleFor(x => x.Page).InclusiveBetween(1, RentalFieldLimits.MaxPage).WithMessage(RentalFieldLimits.PageMessage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, RentalFieldLimits.MaxPageSize).WithMessage(RentalFieldLimits.PageSizeMessage);
+    }
+}
+
 public class GetRentalRatesQueryHandler(IRentalRepository rentalRepository, ITenantContext tenantContext)
     : IRequestHandler<GetRentalRatesQuery, ApiResponse<PagedResult<RentalRateDto>>>
 {
@@ -35,6 +45,15 @@ public record GetRentalBookingsQuery(
     string? Status = null,
     int? VehicleId = null,
     int? CustomerId = null) : IRequest<ApiResponse<PagedResult<RentalBookingListItemDto>>>;
+
+public class GetRentalBookingsQueryValidator : AbstractValidator<GetRentalBookingsQuery>
+{
+    public GetRentalBookingsQueryValidator()
+    {
+        RuleFor(x => x.Page).InclusiveBetween(1, RentalFieldLimits.MaxPage).WithMessage(RentalFieldLimits.PageMessage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, RentalFieldLimits.MaxPageSize).WithMessage(RentalFieldLimits.PageSizeMessage);
+    }
+}
 
 public class GetRentalBookingsQueryHandler(IRentalRepository rentalRepository, ITenantContext tenantContext)
     : IRequestHandler<GetRentalBookingsQuery, ApiResponse<PagedResult<RentalBookingListItemDto>>>
@@ -126,7 +145,8 @@ public class QuoteRentalQueryValidator : AbstractValidator<QuoteRentalQuery>
         RuleFor(x => x.VehicleId).GreaterThan(0);
         RuleFor(x => x.RateType).Must(RentalRateTypes.IsValid);
         RuleFor(x => x.EndAt).GreaterThan(x => x.StartAt);
-        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.DiscountAmount.HasValue);
+        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).When(x => x.DiscountAmount.HasValue)
+            .WithMessage("Discount cannot be negative.");
     }
 }
 
@@ -154,7 +174,9 @@ public class QuoteRentalQueryHandler(IRentalRepository rentalRepository, ITenant
         var units = RentalPricing.BillableUnits(request.RateType, request.StartAt, request.EndAt);
         var baseCharge = RentalPricing.CalculateTotal(request.RateType, rate.Amount, request.StartAt, request.EndAt);
         var discount = Math.Max(0, request.DiscountAmount ?? 0);
-        var estimated = Math.Max(0, baseCharge - discount);
+        // The quote refuses what the booking would refuse, so the user sees it before saving.
+        RentalDiscountRule.Ensure(discount, baseCharge, nameof(request.DiscountAmount));
+        var estimated = baseCharge - discount;
 
         return ApiResponse<RentalQuotationDto>.SuccessResponse(new RentalQuotationDto(
             request.VehicleId,

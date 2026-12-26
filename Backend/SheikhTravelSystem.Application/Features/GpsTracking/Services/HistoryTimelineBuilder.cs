@@ -17,6 +17,11 @@ namespace SheikhTravelSystem.Application.Features.GpsTracking.Services;
 /// <item>Movement that never leaves <see cref="StopRadiusMeters"/> of where the vehicle stood is GPS jitter.</item>
 /// <item>A silence longer than the moving-gap limit during which the vehicle was displaced is split
 /// into standing plus an estimated drive. Only the estimate counts as driving, and it is flagged.</item>
+/// <item>A silence longer than the moving-gap limit that the vehicle went into running (moving, or
+/// ignition on) is no data, not a standstill (beside the estimated drive when it was displaced): a running vehicle
+/// does not stop reporting, so nobody knows what it did. A silence that began with the engine off and
+/// the vehicle still is a standstill, because many trackers sleep while the vehicle is switched off.
+/// No data has no distance, ends a trip, and is counted apart from driving and standing.</item>
 /// <item>A trip is listed under, and counted in, the local day it starts.</item>
 /// <item>In a window that ends now (within <see cref="OngoingWithinMinutes"/>), a standstill that runs
 /// to the window end is ongoing: the vehicle had not moved off, so its end and duration are "so far".</item>
@@ -205,7 +210,7 @@ public static class HistoryTimelineBuilder
     /// </summary>
     public static IReadOnlyList<TripStopDto> ToStops(HistoryTimelineDto timeline) =>
         timeline.Segments
-            .Where(s => s.Kind != HistorySegmentKinds.Trip)
+            .Where(IsStandstill)
             .Select(s => new TripStopDto(s.StartTime, s.EndTime, s.StartLatitude, s.StartLongitude, s.StartAddress, s.DurationMinutes))
             .ToList();
 
@@ -284,7 +289,9 @@ public static class HistoryTimelineBuilder
     private enum AtomKind
     {
         Move,
-        Stand
+        Stand,
+        /// <summary>A silence the vehicle went into running: what it did is unknown.</summary>
+        NoData
     }
 
     /// <param name="From">Where the interval starts. For a standstill, where the vehicle stands.</param>
@@ -336,13 +343,25 @@ public static class HistoryTimelineBuilder
                 continue;
             }
 
+            if (silence.TotalMinutes > TripAnalyticsMapper.MaxMovingGapMinutes && WentSilentRunning(a))
+            {
+                atoms.Add(new Atom(AtomKind.NoData, a.Timestamp, b.Timestamp, a, b, 0, false));
+                continue;
+            }
+
             atoms.Add(Standing(a.Timestamp, b.Timestamp, a));
         }
 
-        // After the last fix: same reasoning — the vehicle is still standing where it was last seen.
+        // After the last fix: same reasoning — the vehicle is still standing where it was last seen,
+        // unless it went silent running: then nobody knows what it did after.
         var last = fixes[^1];
-        if (toUtc > last.Timestamp
-            && (!IsMovingFix(last) || (toUtc - last.Timestamp).TotalMinutes > TripAnalyticsMapper.MaxMovingGapMinutes))
+        var tail = (toUtc - last.Timestamp).TotalMinutes;
+        if (toUtc > last.Timestamp && tail > TripAnalyticsMapper.MaxMovingGapMinutes && WentSilentRunning(last))
+        {
+            atoms.Add(new Atom(AtomKind.NoData, last.Timestamp, toUtc, last, last, 0, false));
+        }
+        else if (toUtc > last.Timestamp
+            && (!IsMovingFix(last) || tail > TripAnalyticsMapper.MaxMovingGapMinutes))
         {
             atoms.Add(Standing(last.Timestamp, toUtc, last));
         }
@@ -355,7 +374,8 @@ public static class HistoryTimelineBuilder
     /// not driving (a tracker that sleeps while parked would turn every night into a trip), and it
     /// is not all standing either. Take the drive as distance ÷ the speed seen around the silence,
     /// and the rest as standing: at the far end when the vehicle was driving into the silence,
-    /// otherwise at the near end.
+    /// otherwise at the near end. When the vehicle went into the silence running, the rest is no data
+    /// rather than standing: nothing shows it ever stood.
     /// </summary>
     private static void AddSilentDisplacement(
         List<Atom> atoms,
@@ -377,18 +397,32 @@ public static class HistoryTimelineBuilder
             return;
         }
 
+        var unknown = WentSilentRunning(a);
+
         if (IsMovingFix(a) && !IsMovingFix(b))
         {
             var arrived = a.Timestamp + drive;
             atoms.Add(new Atom(AtomKind.Move, a.Timestamp, arrived, a, b, distanceKm, true));
-            atoms.Add(Standing(arrived, b.Timestamp, b));
+            atoms.Add(unknown
+                ? new Atom(AtomKind.NoData, arrived, b.Timestamp, b, b, 0, false)
+                : Standing(arrived, b.Timestamp, b));
             return;
         }
 
         var departed = b.Timestamp - drive;
-        atoms.Add(Standing(a.Timestamp, departed, a));
+        atoms.Add(unknown
+            ? new Atom(AtomKind.NoData, a.Timestamp, departed, a, a, 0, false)
+            : Standing(a.Timestamp, departed, a));
         atoms.Add(new Atom(AtomKind.Move, departed, b.Timestamp, a, b, distanceKm, true));
     }
+
+    /// <summary>
+    /// The last fix before a silence shows the vehicle running: moving, or ignition on. Only the fix
+    /// the silence starts from counts: a vehicle switched off for the night wakes its tracker with
+    /// ignition on in the morning, and that night is parking, not missing data.
+    /// </summary>
+    private static bool WentSilentRunning(TripReplayPositionDto before) =>
+        IsMovingFix(before) || before.Ignition == true;
 
     /// <summary>
     /// Odometer difference when both fixes carry one and it is plausible for the straight-line
@@ -479,11 +513,19 @@ public static class HistoryTimelineBuilder
         var segments = new List<HistoryTimelineSegmentDto>();
         var trips = 0;
         var standstills = 0;
+        var gaps = 0;
 
         var i = 0;
         while (i < runs.Count)
         {
             var run = runs[i];
+            if (run.Kind == AtomKind.NoData)
+            {
+                segments.Add(ToNoData(run, ++gaps, timeZone));
+                i++;
+                continue;
+            }
+
             if (run.Kind == AtomKind.Stand)
             {
                 // A short standstill that is not between two moving runs sits at the edge of the
@@ -525,7 +567,7 @@ public static class HistoryTimelineBuilder
         if (GpsUtcDateTime.AsUtc(now) - toUtc > TimeSpan.FromMinutes(OngoingWithinMinutes)) return;
 
         var last = segments[^1];
-        if (last.Kind == HistorySegmentKinds.Trip || last.EndTime != toUtc) return;
+        if (!IsStandstill(last) || last.EndTime != toUtc) return;
         segments[^1] = last with { Ongoing = true };
     }
 
@@ -547,6 +589,27 @@ public static class HistoryTimelineBuilder
             at.Latitude,
             at.Longitude,
             at.Address);
+    }
+
+    private static HistoryTimelineSegmentDto ToNoData(Run run, int number, TimeZoneInfo timeZone)
+    {
+        var from = run.Atoms[0].From;
+        var to = run.Atoms[^1].To;
+        return new HistoryTimelineSegmentDto(
+            $"n{number}",
+            HistorySegmentKinds.NoData,
+            LocalDate(run.Start, timeZone),
+            run.Start,
+            run.End,
+            run.Minutes,
+            null,
+            null,
+            from.Latitude,
+            from.Longitude,
+            from.Address,
+            to.Latitude,
+            to.Longitude,
+            to.Address);
     }
 
     private static HistoryTimelineSegmentDto ToTrip(List<Run> moving, List<Run> brief, int number, TimeZoneInfo timeZone)
@@ -626,8 +689,9 @@ public static class HistoryTimelineBuilder
                 trips.Sum(t => t.DistanceKm ?? 0m),
                 trips.Sum(t => t.DurationMinutes),
                 trips.Count,
-                listed.Count - trips.Count,
-                listed.Count(s => s.Kind == HistorySegmentKinds.Parking)));
+                listed.Count(IsStandstill),
+                listed.Count(s => s.Kind == HistorySegmentKinds.Parking),
+                listed.Where(s => s.Kind == HistorySegmentKinds.NoData).Sum(s => s.DurationMinutes)));
         }
 
         return days;
@@ -640,6 +704,7 @@ public static class HistoryTimelineBuilder
     {
         var distanceKm = days.Sum(d => d.DistanceKm);
         var drivingMinutes = days.Sum(d => d.DrivingMinutes);
+        var noDataMinutes = days.Sum(d => d.NoDataMinutes);
         var trips = segments.Where(s => s.Kind == HistorySegmentKinds.Trip).ToList();
         var maxSpeed = trips.Count > 0 ? trips.Max(t => t.MaxSpeedKmh ?? 0m) : 0m;
 
@@ -656,14 +721,15 @@ public static class HistoryTimelineBuilder
         return new HistoryTimelineTotalsDto(
             distanceKm,
             drivingMinutes,
-            Math.Max(0, windowMinutes - drivingMinutes),
+            Math.Max(0, windowMinutes - drivingMinutes - noDataMinutes),
             windowMinutes,
             days.Sum(d => d.TripCount),
             days.Sum(d => d.StopCount),
             days.Sum(d => d.ParkingCount),
             maxSpeed,
             avgSpeed,
-            noSignalMinutes);
+            noSignalMinutes,
+            noDataMinutes);
     }
 
     // ---- helpers ----------------------------------------------------------------------------
@@ -685,6 +751,10 @@ public static class HistoryTimelineBuilder
             ? next
             : null;
     }
+
+    /// <summary>A stop or a parking: the vehicle was seen standing. Not a trip, not missing data.</summary>
+    public static bool IsStandstill(HistoryTimelineSegmentDto s) =>
+        s.Kind == HistorySegmentKinds.Stop || s.Kind == HistorySegmentKinds.Parking;
 
     private static int RoundMinutes(TimeSpan span) =>
         (int)Math.Round(span.TotalMinutes, MidpointRounding.AwayFromZero);

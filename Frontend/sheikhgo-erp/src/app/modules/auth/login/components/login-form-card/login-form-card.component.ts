@@ -13,7 +13,7 @@ export class LoginFormCardComponent {
   @Input({ required: true }) form!: FormGroup;
   @Input() loading = false;
   @Input() hidePassword = true;
-  @Input() rememberMe = true;
+  @Input() rememberMe = false;
   /** Server-side login failure (e.g. concurrent session limit). */
   @Input() serverError: string | null = null;
 

@@ -187,9 +187,11 @@ public static class SubscriptionDecisions
             throw new SubscriptionRuleException("Only a published plan version can be assigned.");
         if (!target.Offers(cycle))
             throw new SubscriptionRuleException($"{target.PlanName} v{target.Version} is not offered on a {cycle} cycle.");
-        if (units < target.MinUnits)
+        // A flat plan without GPS is not counted in vehicles, so neither rule applies to it.
+        var countsVehicles = !target.IsFlat || target.IncludesGps;
+        if (countsVehicles && units < target.MinUnits)
             throw new SubscriptionRuleException($"{target.PlanName} needs at least {target.MinUnits} vehicles.");
-        if (units < s.UnitsInUse)
+        if (countsVehicles && units < s.UnitsInUse)
             throw new SubscriptionRuleException(
                 $"{s.UnitsInUse} vehicles are in use. Licensed units cannot go below that.");
         if (!string.Equals(target.CurrencyCode, s.CurrencyCode, StringComparison.OrdinalIgnoreCase) && s.Outstanding > 0)
@@ -201,6 +203,9 @@ public static class SubscriptionDecisions
             throw new SubscriptionRuleException("The subscription is already on this plan, cycle and unit count.");
 
         var newPeriodAmount = target.PeriodAmount(units, cycle);
+        var addOns = CarryAddOns(s, target)
+            ?? throw new SubscriptionRuleException(
+                $"{target.PlanName} is priced in {target.CurrencyCode} and has no price for every paid module of this company. End those modules first.");
         var inPaidPeriod = s.Status is Active or PastDue or Restricted or Cancelled && today <= s.CurrentPeriodEnd;
 
         if (!immediately && inPaidPeriod)
@@ -208,7 +213,7 @@ public static class SubscriptionDecisions
             var scheduled = s with { PendingPlanVersionId = target.Id, PendingCycle = cycle, PendingUnits = units };
             return new(scheduled,
                 [new SubscriptionEventDraft("PlanChangeScheduled", SubscriptionEventDraft.CategoryPlan,
-                    $"Plan change to {target.PlanName} v{target.Version} ({units} units, {cycle}) at renewal on {Day(s.CurrentPeriodEnd.AddDays(1))}",
+                    $"Plan change to {target.PlanName} v{target.Version} ({target.TermsText(units, cycle)}) at renewal on {Day(s.CurrentPeriodEnd.AddDays(1))}",
                     reason)]);
         }
 
@@ -227,6 +232,7 @@ public static class SubscriptionDecisions
             Cycle = cycle,
             QuarterlyDiscountPct = target.QuarterlyDiscountPct,
             YearlyDiscountPct = target.YearlyDiscountPct,
+            AddOns = addOns,
             PendingPlanVersionId = null,
             PendingCycle = null,
             PendingUnits = null
@@ -238,28 +244,38 @@ public static class SubscriptionDecisions
         {
             decimal credit, charge;
             int daysLeft, daysInPeriod;
+            var addOnLines = new List<InvoiceLine>();
             if (cycle == s.Cycle)
             {
                 var quote = SubscriptionPricing.QuoteImmediateChange(
-                    s.CurrentPeriodStart, s.CurrentPeriodEnd, today, s.RecurringAmount, newPeriodAmount, s.CurrencyCode);
+                    s.CurrentPeriodStart, s.CurrentPeriodEnd, today, s.PlanAmount, newPeriodAmount, s.CurrencyCode);
                 (credit, charge, daysLeft, daysInPeriod) = (quote.CreditUnused, quote.ChargeNew, quote.DaysLeft, quote.DaysInPeriod);
+
+                // A paid module the new plan includes is credited for the days left; the others run on unchanged.
+                foreach (var gone in s.AddOns.Where(a => !addOns.Any(n => SameModule(n, a))))
+                    addOnLines.Add(CreditLine(s, gone, today));
             }
             else
             {
                 // A new cycle starts a new period today: the unused part of the old one is credited in full.
                 var quote = SubscriptionPricing.QuoteImmediateChange(
-                    s.CurrentPeriodStart, s.CurrentPeriodEnd, today, s.RecurringAmount, 0m, s.CurrencyCode);
+                    s.CurrentPeriodStart, s.CurrentPeriodEnd, today, s.PlanAmount, 0m, s.CurrencyCode);
                 (credit, charge, daysLeft, daysInPeriod) = (quote.CreditUnused, newPeriodAmount, quote.DaysLeft, quote.DaysInPeriod);
                 next = next with { CurrentPeriodStart = today, CurrentPeriodEnd = BillingCycleText.PeriodEnd(today, cycle) };
+
+                addOnLines.AddRange(s.AddOns.Select(a => CreditLine(s, a, today)));
+                addOnLines.AddRange(next.AddOns.Where(a => a.Renews).Select(a => AddOnLine(next, a, today, next.CurrentPeriodEnd)));
             }
 
-            var net = charge - credit;
-            money = new { credit, charge, net, daysLeft, daysInPeriod };
-            var lines = new[]
-            {
+            var net = charge - credit + addOnLines.Sum(l => l.Amount);
+            money = new { credit, charge, net, daysLeft, daysInPeriod, paidModules = addOnLines.Sum(l => l.Amount) };
+            var unitsText = target.IsFlat ? string.Empty : $" ({units} units)";
+            InvoiceLine[] lines =
+            [
                 new InvoiceLine($"Credit — unused {s.PlanName} ({daysLeft} of {daysInPeriod} days)", 1, -credit, -credit),
-                new InvoiceLine($"{target.PlanName} for {Day(today)} – {Day(next.CurrentPeriodEnd)} ({units} units)", 1, charge, charge)
-            };
+                new InvoiceLine($"{target.PlanName} for {Day(today)} – {Day(next.CurrentPeriodEnd)}{unitsText}", 1, charge, charge),
+                ..addOnLines
+            ];
 
             if (net > 0)
             {
@@ -278,7 +294,7 @@ public static class SubscriptionDecisions
         }
 
         var planEvent = new SubscriptionEventDraft("PlanChanged", SubscriptionEventDraft.CategoryPlan,
-            $"Plan changed: {s.PlanName} v{s.PlanVersion} ({s.LicensedUnits} units, {s.Cycle}) → {target.PlanName} v{target.Version} ({units} units, {cycle})",
+            $"Plan changed: {s.PlanName} v{s.PlanVersion} ({PlanVersionInfo.TermsText(s.PricingModel, s.LicensedUnits, s.Cycle)}) → {target.PlanName} v{target.Version} ({target.TermsText(units, cycle)})",
             reason,
             Data: new
             {
@@ -287,6 +303,169 @@ public static class SubscriptionDecisions
                 money
             });
         return new(next, [planEvent], invoices, SyncModules: true, StatusReason: reason);
+    }
+
+    private static bool SameModule(SubscriptionAddOn a, SubscriptionAddOn b)
+        => string.Equals(a.ModuleCode, b.ModuleCode, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The paid modules that go along to another plan. One the plan includes is no longer paid for;
+    /// the others keep the price the company bought them at, or take the plan's price when the
+    /// currency changes. Null = the plan's currency has no price for one of them.
+    /// </summary>
+    private static IReadOnlyList<SubscriptionAddOn>? CarryAddOns(SubscriptionState s, PlanVersionInfo target)
+    {
+        if (s.AddOns.Count == 0) return s.AddOns;
+
+        var sameCurrency = string.Equals(target.CurrencyCode, s.CurrencyCode, StringComparison.OrdinalIgnoreCase);
+        var carried = new List<SubscriptionAddOn>();
+        foreach (var addOn in s.AddOns)
+        {
+            if (target.Modules.Contains(addOn.ModuleCode, StringComparer.OrdinalIgnoreCase)) continue;
+            if (sameCurrency) { carried.Add(addOn); continue; }
+            if (!addOn.Renews) continue; // it ends with the period that is being replaced
+            if (target.AddOnPrice(addOn.ModuleCode) is not { } price) return null;
+            carried.Add(addOn with { PriceMonthly = price.PriceMonthly, PriceYearly = price.PriceYearly });
+        }
+
+        return carried.Count == s.AddOns.Count && sameCurrency ? s.AddOns : carried;
+    }
+
+    private static decimal Unused(SubscriptionState s, decimal periodAmount, DateOnly today)
+        => SubscriptionPricing.QuoteImmediateChange(
+            s.CurrentPeriodStart, s.CurrentPeriodEnd, today, periodAmount, 0m, s.CurrencyCode).CreditUnused;
+
+    private static InvoiceLine CreditLine(SubscriptionState s, SubscriptionAddOn addOn, DateOnly today)
+    {
+        var credit = Unused(s, s.AddOnAmount(addOn), today);
+        return new InvoiceLine($"Credit — unused {SubscriptionLabels.Module(addOn.ModuleCode)}", 1, -credit, -credit);
+    }
+
+    private static InvoiceLine AddOnLine(SubscriptionState s, SubscriptionAddOn addOn, DateOnly from, DateOnly to)
+    {
+        var amount = s.AddOnAmount(addOn);
+        return new InvoiceLine($"{SubscriptionLabels.Module(addOn.ModuleCode)} — {Day(from)} – {Day(to)}", 1, amount, amount);
+    }
+
+    // ── Paid modules ────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Adds a module the plan sells for its own price. It works from today and shares the
+    /// subscription's renewal date: the days left of a paid period are invoiced now, and it is a
+    /// line of its own on every renewal invoice after that. Nothing is invoiced during a trial.
+    /// </summary>
+    public static SubscriptionMutation AddPaidModule(
+        SubscriptionState s, DateOnly today, PlanVersionInfo plan, string moduleCode, string reason)
+    {
+        var code = moduleCode.Trim().ToUpperInvariant();
+        var name = SubscriptionLabels.Module(code);
+
+        if (s.Status is not (Pending or Trial or Active or PastDue))
+            throw new SubscriptionRuleException($"A module cannot be added while the subscription is {s.Status.Display()}.");
+        if (s.CancelAtPeriodEnd)
+            throw new SubscriptionRuleException("This subscription ends with the current period. Undo the cancellation first.");
+        if (s.PendingPlanVersionId is not null)
+            throw new SubscriptionRuleException("A plan change is waiting for the renewal. Add the module after it.");
+        if (plan.Modules.Contains(code, StringComparer.OrdinalIgnoreCase))
+            throw new SubscriptionRuleException($"{name} is already part of the {plan.PlanName} plan.");
+
+        var existing = s.AddOns.FirstOrDefault(a => string.Equals(a.ModuleCode, code, StringComparison.OrdinalIgnoreCase));
+        if (existing is { Renews: true })
+            throw new SubscriptionRuleException($"{name} is already a paid module of this company.");
+
+        if (plan.AddOnPrice(code) is not { } price)
+            throw new SubscriptionRuleException($"{plan.PlanName} v{plan.Version} has no price for {name}. Set one in the plan editor first.");
+        if (!string.Equals(plan.CurrencyCode, s.CurrencyCode, StringComparison.OrdinalIgnoreCase))
+            throw new SubscriptionRuleException(
+                $"{name} is priced in {plan.CurrencyCode} but this subscription is billed in {s.CurrencyCode}.");
+
+        // Still paid for until the period ends: it simply renews again.
+        var resumed = existing is not null;
+        var addOn = resumed
+            ? existing! with { EndsOn = null }
+            : new SubscriptionAddOn(code, price.PriceMonthly, price.PriceYearly, today);
+        var next = s with { AddOns = [..s.AddOns.Where(a => !ReferenceEquals(a, existing)), addOn] };
+
+        var lines = new List<InvoiceLine>();
+        if (s.Status is Active or PastDue)
+        {
+            if (!resumed)
+            {
+                var amount = Unused(s, s.AddOnAmount(addOn), today);
+                if (amount > 0)
+                    lines.Add(new InvoiceLine($"{name} for {Day(today)} – {Day(s.CurrentPeriodEnd)}", 1, amount, amount));
+            }
+
+            // The next period's invoice went out without this module, so its share is invoiced here.
+            if (s.NextPeriodInvoiced && s.AddOnAmount(addOn) > 0)
+            {
+                var start = s.CurrentPeriodEnd.AddDays(1);
+                lines.Add(AddOnLine(s, addOn, start, BillingCycleText.PeriodEnd(start, s.Cycle)));
+            }
+        }
+
+        var total = lines.Sum(l => l.Amount);
+        InvoiceDraft[] invoices = total > 0
+            ?
+            [
+                new InvoiceDraft(
+                    InvoiceDraft.KindInvoice, InvoiceDraft.SourcePlanChange, today, s.CurrentPeriodEnd, today, today, total,
+                    s.CurrencyCode, lines, s.PlanName, s.PlanVersionId, Notes: $"{name} added. Due on receipt.")
+            ]
+            : [];
+
+        return new(next,
+            [new SubscriptionEventDraft("PaidModuleAdded", SubscriptionEventDraft.CategoryPlan,
+                resumed
+                    ? $"{name} renews again with the subscription"
+                    : $"{name} added as a paid module: {SubscriptionBannerBuilder.Money(s.AddOnAmount(addOn), s.CurrencyCode)} per {s.Cycle} period",
+                reason, Data: new { module = code, addOn.PriceMonthly, addOn.PriceYearly, s.CurrencyCode, invoicedNow = total })],
+            invoices, SyncModules: true, StatusReason: reason);
+    }
+
+    /// <summary>
+    /// Ends a paid module with the period that is already paid for. During a trial, or before the
+    /// subscription starts, nothing was paid and it ends today.
+    /// </summary>
+    public static SubscriptionMutation EndPaidModule(SubscriptionState s, DateOnly today, string moduleCode, string reason)
+    {
+        var addOn = s.AddOns.FirstOrDefault(a => string.Equals(a.ModuleCode, moduleCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                    ?? throw new SubscriptionRuleException($"{SubscriptionLabels.Module(moduleCode)} is not a paid module of this company.");
+        var name = SubscriptionLabels.Module(addOn.ModuleCode);
+        if (!addOn.Renews)
+            throw new SubscriptionRuleException($"{name} already ends on {Day(addOn.EndsOn)}.");
+
+        var others = s.AddOns.Where(a => !ReferenceEquals(a, addOn));
+        var paidPeriod = s.Status is Active or PastDue or Restricted or Suspended or Cancelled && today <= s.CurrentPeriodEnd;
+        if (!paidPeriod)
+        {
+            return new(s with { AddOns = [..others] },
+                [new SubscriptionEventDraft("PaidModuleEnded", SubscriptionEventDraft.CategoryPlan, $"{name} ended today", reason,
+                    Data: new { module = addOn.ModuleCode })],
+                SyncModules: true, StatusReason: reason);
+        }
+
+        var next = s with { AddOns = [..others, addOn with { EndsOn = s.CurrentPeriodEnd }] };
+        InvoiceDraft[] invoices = [];
+        if (s.NextPeriodInvoiced && s.AddOnAmount(addOn) is > 0 and var amount)
+        {
+            // The next period is already invoiced with this module on it: give that part back.
+            var start = s.CurrentPeriodEnd.AddDays(1);
+            var end = BillingCycleText.PeriodEnd(start, s.Cycle);
+            invoices =
+            [
+                new InvoiceDraft(
+                    InvoiceDraft.KindCreditNote, InvoiceDraft.SourcePlanChange, start, end, today, today, amount, s.CurrencyCode,
+                    [new InvoiceLine($"Credit — {name}, {Day(start)} – {Day(end)}", 1, -amount, -amount)],
+                    s.PlanName, s.PlanVersionId, Notes: $"{name} ends on {Day(s.CurrentPeriodEnd)}.")
+            ];
+        }
+
+        return new(next,
+            [new SubscriptionEventDraft("PaidModuleEnding", SubscriptionEventDraft.CategoryPlan,
+                $"{name} ends with the current period on {Day(s.CurrentPeriodEnd)}", reason,
+                Data: new { module = addOn.ModuleCode, endsOn = s.CurrentPeriodEnd })],
+            invoices, StatusReason: reason);
     }
 
     /// <summary>The plan change stored for the next renewal, applied when the period rolls.</summary>
@@ -308,6 +487,14 @@ public static class SubscriptionDecisions
             Cycle = s.PendingCycle ?? s.Cycle,
             QuarterlyDiscountPct = pending.QuarterlyDiscountPct,
             YearlyDiscountPct = pending.YearlyDiscountPct,
+            // Checked when the change was scheduled; a module without a price in the new currency stops here.
+            AddOns = CarryAddOns(s, pending)
+                     ?? [..s.AddOns.Where(a => pending.AddOnPrice(a.ModuleCode) is not null)
+                         .Select(a => a with
+                         {
+                             PriceMonthly = pending.AddOnPrice(a.ModuleCode)!.PriceMonthly,
+                             PriceYearly = pending.AddOnPrice(a.ModuleCode)!.PriceYearly
+                         })],
             PendingPlanVersionId = null,
             PendingCycle = null,
             PendingUnits = null
@@ -434,13 +621,22 @@ public static class SubscriptionDecisions
             {
                 syncModules = true;
                 events.Add(new SubscriptionEventDraft("PlanChanged", SubscriptionEventDraft.CategoryPlan,
-                    $"Scheduled plan change applied: {next.PlanName} v{next.PlanVersion} ({next.LicensedUnits} units, {next.Cycle})",
+                    $"Scheduled plan change applied: {next.PlanName} v{next.PlanVersion} ({PlanVersionInfo.TermsText(next.PricingModel, next.LicensedUnits, next.Cycle)})",
                     "Applied at renewal"));
             }
 
             var start = next.CurrentPeriodEnd.AddDays(1);
             var end = BillingCycleText.PeriodEnd(start, next.Cycle);
             next = next with { CurrentPeriodStart = start, CurrentPeriodEnd = end };
+            if (next.AddOns.Any(a => a.EndsOn < start))
+            {
+                syncModules = true;
+                foreach (var ended in next.AddOns.Where(a => a.EndsOn < start))
+                    events.Add(new SubscriptionEventDraft("PaidModuleEnded", SubscriptionEventDraft.CategoryPlan,
+                        $"{SubscriptionLabels.Module(ended.ModuleCode)} ended on {Day(ended.EndsOn)}", "Ended with its last paid period"));
+                next = next with { AddOns = [..next.AddOns.Where(a => a.EndsOn is null || a.EndsOn >= start)] };
+            }
+
             events.Add(new SubscriptionEventDraft("Renewed", SubscriptionEventDraft.CategoryPlan,
                 $"Renewed for {Day(start)} – {Day(end)}", "Period rolled forward"));
 
@@ -472,7 +668,7 @@ public static class SubscriptionDecisions
 
     public static InvoiceDraft RenewalInvoice(SubscriptionState s, DateOnly periodStart, DateOnly periodEnd, DateOnly issuedOn)
     {
-        var amount = s.RecurringAmount;
+        var amount = s.PlanAmount;
         var flat = s.PricingModel == SubscriptionPlanVersionSeed.PricingFlat;
         var quantity = flat ? 1 : s.LicensedUnits;
         var unitForCycle = quantity == 0 ? 0m : Math.Round(amount / quantity, 2, MidpointRounding.AwayFromZero);
@@ -480,10 +676,14 @@ public static class SubscriptionDecisions
             ? $"{s.PlanName} — {Day(periodStart)} – {Day(periodEnd)}"
             : $"{s.PlanName} — {quantity} vehicles, {Day(periodStart)} – {Day(periodEnd)}";
 
+        // One invoice per company and period: the plan, then a line for each paid module.
         return new InvoiceDraft(
             InvoiceDraft.KindInvoice, InvoiceDraft.SourceRenewal, periodStart, periodEnd, issuedOn,
-            issuedOn.AddDays(s.Rules.PaymentTermsDays), amount, s.CurrencyCode,
-            [new InvoiceLine(description, quantity, unitForCycle, amount)],
+            issuedOn.AddDays(s.Rules.PaymentTermsDays), s.RecurringAmount, s.CurrencyCode,
+            [
+                new InvoiceLine(description, quantity, unitForCycle, amount),
+                ..s.AddOns.Where(a => a.Renews).Select(a => AddOnLine(s, a, periodStart, periodEnd))
+            ],
             s.PlanName, s.PlanVersionId, s.LicensedUnits, s.UnitPrice);
     }
 
@@ -499,7 +699,8 @@ public static class SubscriptionDecisions
     /// and the trial ending.
     /// </summary>
     public static IReadOnlyList<Notice> NoticesDue(
-        SubscriptionState s, DateOnly today, string? invoiceNumber, decimal invoiceBalance, DateOnly? invoiceDueOn)
+        SubscriptionState s, DateOnly today, string? invoiceNumber, decimal invoiceBalance, DateOnly? invoiceDueOn,
+        bool hasGps = true)
     {
         var notices = new List<Notice>();
         var money = SubscriptionBannerBuilder.Money(invoiceBalance > 0 ? invoiceBalance : s.Outstanding, s.CurrencyCode);
@@ -511,7 +712,7 @@ public static class SubscriptionDecisions
             if (left is 3 or 0)
                 notices.Add(new("subscription_trial_ending", $"trial-{trialEnd:yyyyMMdd}-{left}",
                     left == 0 ? "Your trial ends today" : "Your trial ends in 3 days",
-                    $"Your SheikhGo Nexus trial ends on {Day(trialEnd)}. Choose a plan to keep tracking without interruption.",
+                    $"Your SheikhGo Nexus trial ends on {Day(trialEnd)}. Choose a plan to keep {(hasGps ? "tracking" : "working")} without interruption.",
                     left == 0));
         }
 
@@ -533,7 +734,7 @@ public static class SubscriptionDecisions
         {
             notices.Add(new("subscription_restricted", $"restricted-{timeline.ReadOnlyFrom:yyyyMMdd}",
                 "Your account is now read-only",
-                $"Your account is read-only because {money} is overdue. Live map and vehicle records still work. Service will be suspended on {Day(suspendsOn)}.",
+                $"Your account is read-only because {money} is overdue. {(hasGps ? "Live map and vehicle records still work" : "You can still open your records")}. Service will be suspended on {Day(suspendsOn)}.",
                 true));
 
             if (suspendsOn.DayNumber - today.DayNumber <= 2)
@@ -547,7 +748,7 @@ public static class SubscriptionDecisions
                 "Your account is paused",
                 s.IsManualHold
                     ? "Your SheikhGo Nexus account has been paused. Contact billing to restore access."
-                    : $"Your account is paused because {money} is unpaid. Your vehicles are still being tracked and no data is lost. Sign in to download the invoice.",
+                    : $"Your account is paused because {money} is unpaid. {(hasGps ? "Your vehicles are still being tracked and no data is lost" : "No data is lost")}. Sign in to download the invoice.",
                 true));
 
         return notices;

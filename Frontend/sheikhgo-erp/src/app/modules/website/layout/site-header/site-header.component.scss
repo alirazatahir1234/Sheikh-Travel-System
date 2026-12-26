@@ -64,7 +64,8 @@
   }
 
   &.light.open .nav {
-    background: rgba(255, 255, 255, 0.98);
+    /* Solid white; even 2% transparency showed hero text through the mobile drawer */
+    background: #ffffff;
   }
 
   &.light.open .nav-link,
@@ -495,7 +496,8 @@
       flex-direction: column;
       align-items: stretch;
       padding: 1rem 1.25rem 1.5rem;
-      background: rgba(255, 255, 255, 0.98);
+      /* Solid white: hero content behind the header shouldn't bleed through */
+      background: #ffffff;
       gap: 0.35rem;
       max-height: calc(100vh - var(--header-h, 72px));
       overflow: auto;
@@ -507,6 +509,14 @@
     .nav.show {
       display: flex;
       z-index: 20;
+    }
+
+    .nav .nav-link,
+    .nav .drop-btn {
+      /* 44 × 44 tap target in the drawer */
+      min-height: 44px;
+      font-size: 1rem;
+      padding: 0.6rem 0.75rem;
     }
 
     .dropdown {
@@ -575,15 +585,81 @@
     }
   }
 
+  /* Narrow widths: the inline currency pills + language chip + burger crowded
+     out the logo. Move both into the mobile drawer so the header keeps only
+     the logo, CTA (where it still fits) and the burger. */
+  @media (max-width: 900px) {
+    .actions .market-switch,
+    .actions .lang-switch-desktop {
+      display: none;
+    }
+  }
+
+  .mobile-utilities {
+    display: none;
+  }
+
+  @media (max-width: 1100px) {
+    .mobile-utilities.mobile-only {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(7, 29, 46, 0.08);
+    }
+
+    .market-switch--mobile {
+      display: flex;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.25rem;
+    }
+
+    .market-switch--mobile .market-chip {
+      /* Full width split into 3; 44 px tall tap target */
+      flex: 1 1 0;
+      min-height: 44px;
+      font-size: 0.8125rem;
+      padding: 0.6rem 0.5rem;
+    }
+
+    .lang-switch-mobile {
+      display: flex;
+      justify-content: center;
+    }
+
+    ::ng-deep .lang-switch-mobile .trigger {
+      min-height: 44px;
+      min-width: 112px;
+      justify-content: center;
+    }
+  }
+
   @media (max-width: 768px) {
     .bar {
       min-height: 64px;
+      column-gap: 0.5rem;
     }
   }
 
   @media (max-width: 480px) {
     .bar {
       min-height: 56px;
+      column-gap: 0.35rem;
+      padding-block: 6px;
+    }
+
+    .brand {
+      /* Shrink lockup so the wordmark fits beside burger on 360-375 px */
+      max-width: calc(100vw - 110px);
+    }
+
+    .burger {
+      width: 40px;
+      height: 40px;
+      padding: 9px;
     }
   }
 }

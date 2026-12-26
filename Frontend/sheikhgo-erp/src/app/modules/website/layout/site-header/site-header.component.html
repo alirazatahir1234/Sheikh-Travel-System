@@ -99,6 +99,33 @@
           <mat-icon aria-hidden="true">arrow_forward</mat-icon>
         </a>
       </div>
+
+      <div class="mobile-utilities mobile-only">
+        <div class="market-switch market-switch--mobile" role="group" [attr.aria-label]="'pages.pricing.marketLabel' | wsTranslate">
+          <button
+            type="button"
+            class="market-chip"
+            [class.active]="market.market() === 'intl'"
+            (click)="market.setMarket('intl')">
+            {{ 'pages.pricing.marketIntlShort' | wsTranslate }}
+          </button>
+          <button
+            type="button"
+            class="market-chip"
+            [class.active]="market.market() === 'aed'"
+            (click)="market.setMarket('aed')">
+            {{ 'pages.pricing.marketAedShort' | wsTranslate }}
+          </button>
+          <button
+            type="button"
+            class="market-chip"
+            [class.active]="market.market() === 'pk'"
+            (click)="market.setMarket('pk')">
+            {{ 'pages.pricing.marketPkShort' | wsTranslate }}
+          </button>
+        </div>
+        <app-website-language-switcher class="lang-switch-mobile" />
+      </div>
     </nav>
 
     <div class="actions">

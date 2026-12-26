@@ -15,7 +15,9 @@
   background: var(--nc-bg);
   margin: -1rem -1.25rem;
   padding: 1.25rem 1.5rem 2rem;
-  min-height: calc(100vh - 4rem);
+  /* 100dvh so iOS Safari's dynamic URL bar doesn't shorten the page and push the footer
+     under the home-indicator bar when the user installs the ERP as a PWA. */
+  min-height: calc(100dvh - 4rem);
 }
 
 .nc-page {
@@ -783,7 +785,8 @@ mat-paginator {
   top: 0;
   right: 0;
   width: min(440px, 100vw);
-  height: 100vh;
+  height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
   background: #fff;
   z-index: 1001;
   display: flex;

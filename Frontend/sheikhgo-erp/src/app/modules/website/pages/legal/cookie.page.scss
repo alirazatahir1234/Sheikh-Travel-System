@@ -212,7 +212,18 @@
 
 @media (max-width: 767px) {
   .cookie-layout {
-    grid-template-columns: 1fr;
+    // `minmax(0, 1fr)` lets the grid track shrink below its children's
+    // min-content (the nav row's nowrap chips) — without it the column
+    // takes the widest child and the body copy clips off-viewport.
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cookie-nav,
+  .cookie-main,
+  .cookie-help,
+  .cookie-help-card {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .cookie-nav {

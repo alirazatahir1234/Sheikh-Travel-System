@@ -106,6 +106,7 @@ public class ResetPasswordWithTokenCommandHandler(
     IAuthRepository authRepository,
     IPasswordHasher passwordHasher,
     ISecurityEngine securityEngine,
+    IAuthSessionService authSessions,
     ILogger<ResetPasswordWithTokenCommandHandler> logger)
     : IRequestHandler<ResetPasswordWithTokenCommand, ApiResponse<object>>
 {
@@ -143,6 +144,11 @@ public class ResetPasswordWithTokenCommandHandler(
             return ApiResponse<object>.FailResponse("New password must be different from the current password.");
 
         var hash = passwordHasher.Hash(request.NewPassword);
+        // Whoever resets a password is not signed in here, so no session of theirs is lost.
+        // Every session that exists was opened with the old password and ends now, the same as
+        // after a reset by staff. Sessions go first: a failure must never leave the password
+        // changed while old sessions stay alive (the reset link still works for a retry).
+        await authSessions.RevokeAllForUserAsync(user.Id, AuthSessionLimits.RevokeReasonPasswordReset, cancellationToken);
         await authRepository.ResetPasswordAsync(user.Id, hash, cancellationToken);
 
         return ApiResponse<object>.SuccessResponse(new { }, "Password updated. You can sign in with your new password.");

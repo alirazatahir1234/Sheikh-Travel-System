@@ -292,7 +292,10 @@
             Not detected — please type manually (low-confidence OCR).
           </mat-hint>
           <mat-error *ngIf="form.get('fullName')?.hasError('required')">Required</mat-error>
-          <mat-error *ngIf="form.get('fullName')?.hasError('maxlength')">Too long</mat-error>
+          <mat-error *ngIf="form.get('fullName')?.hasError('maxlength')">Too long — {{ limits.fullName }} characters at most</mat-error>
+          <mat-error *ngIf="form.get('fullName')?.hasError('plainText') && !form.get('fullName')?.hasError('maxlength')">
+            A name cannot contain &lt; or &gt;, tabs or line breaks
+          </mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" [class.ocr-field-shimmer]="cnicOcrBusy" [class.ocr-field-glow]="ocrJustFilled('fatherOrHusbandName')">
@@ -301,24 +304,50 @@
           <mat-hint *ngIf="cnicOcrProvider && cnicOcrLowConfidence && !form.get('fatherOrHusbandName')?.value" class="field-warn-hint">
             Not detected — verify from card if needed.
           </mat-hint>
-          <mat-error *ngIf="form.get('fatherOrHusbandName')?.hasError('maxlength')">Too long</mat-error>
+          <mat-error *ngIf="form.get('fatherOrHusbandName')?.hasError('maxlength')">Too long — {{ limits.fatherOrHusbandName }} characters at most</mat-error>
+          <mat-error *ngIf="form.get('fatherOrHusbandName')?.hasError('plainText') && !form.get('fatherOrHusbandName')?.hasError('maxlength')">
+            A name cannot contain &lt; or &gt;, tabs or line breaks
+          </mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" [class.ocr-field-shimmer]="cnicOcrBusy" [class.ocr-field-glow]="ocrJustFilled('phone')">
           <mat-label>Phone</mat-label>
           <input matInput type="tel" formControlName="phone" placeholder="923001234567" autocomplete="tel">
+          <mat-hint *ngIf="phoneDuplicate as dup" class="field-warn-hint">
+            Already used by
+            <a [routerLink]="['/customers', dup.id]" target="_blank" rel="noopener">{{ dup.fullName }}</a>
+            — you can still save.
+          </mat-hint>
           <mat-error *ngIf="form.get('phone')?.hasError('required')">Required</mat-error>
+          <mat-error *ngIf="form.get('phone')?.hasError('maxlength')">Too long — {{ limits.phone }} characters at most</mat-error>
+          <mat-error *ngIf="form.get('phone')?.hasError('phone') && !form.get('phone')?.hasError('maxlength')">
+            Digits only ({{ limits.phoneMinDigits }}–{{ limits.phoneMaxDigits }}), with an optional leading +, spaces, dashes or brackets
+          </mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" [class.ocr-field-shimmer]="cnicOcrBusy" [class.ocr-field-glow]="ocrJustFilled('email')">
           <mat-label>Email (optional)</mat-label>
           <input matInput formControlName="email" type="email" autocomplete="email">
+          <mat-hint *ngIf="emailDuplicate as dup" class="field-warn-hint">
+            Already used by
+            <a [routerLink]="['/customers', dup.id]" target="_blank" rel="noopener">{{ dup.fullName }}</a>
+            — you can still save.
+          </mat-hint>
           <mat-error *ngIf="form.get('email')?.hasError('email')">Invalid email</mat-error>
+          <mat-error *ngIf="form.get('email')?.hasError('maxlength') && !form.get('email')?.hasError('email')">Too long — {{ limits.email }} characters at most</mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" [class.ocr-field-shimmer]="cnicOcrBusy" [class.ocr-field-glow]="ocrJustFilled('cnic')">
           <mat-label>CNIC (optional)</mat-label>
           <input matInput formControlName="cnic" placeholder="XXXXX-XXXXXXX-X">
+          <mat-hint [class.field-warn-hint]="cnicIsNumericForeignId">
+            {{ cnicIsNumericForeignId
+              ? 'Not a 13-digit CNIC — it will be saved as a passport / foreign ID number.'
+              : '13 digits (12345-1234567-1), or a passport / foreign ID number' }}
+          </mat-hint>
+          <mat-error *ngIf="form.get('cnic')?.hasError('identityNumber')">
+            Enter a 13-digit CNIC, or a passport / foreign ID of {{ limits.identityNumberMin }}–{{ limits.identityNumberMax }} letters, digits and dashes
+          </mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" [class.ocr-field-shimmer]="cnicOcrBusy" [class.ocr-field-glow]="ocrJustFilled('gender')">
@@ -338,7 +367,10 @@
         <mat-form-field appearance="outline" [class.ocr-field-shimmer]="cnicOcrBusy" [class.ocr-field-glow]="ocrJustFilled('nationality')">
           <mat-label>Nationality (optional)</mat-label>
           <input matInput formControlName="nationality" placeholder="e.g. Pakistani">
-          <mat-error *ngIf="form.get('nationality')?.hasError('maxlength')">Too long</mat-error>
+          <mat-error *ngIf="form.get('nationality')?.hasError('maxlength')">Too long — {{ limits.nationality }} characters at most</mat-error>
+          <mat-error *ngIf="form.get('nationality')?.hasError('plainText') && !form.get('nationality')?.hasError('maxlength')">
+            Nationality cannot contain &lt; or &gt;, tabs or line breaks
+          </mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="span-2">
@@ -359,6 +391,10 @@
           <mat-hint *ngIf="cnicOcrProvider && cnicOcrLowConfidence && !form.get('address')?.value" class="field-warn-hint">
             Address missing — check back side image or enter manually.
           </mat-hint>
+          <mat-error *ngIf="form.get('address')?.hasError('maxlength')">Too long — {{ limits.address }} characters at most</mat-error>
+          <mat-error *ngIf="form.get('address')?.hasError('controlChars') && !form.get('address')?.hasError('maxlength')">
+            The address contains characters that cannot be saved — retype it
+          </mat-error>
         </mat-form-field>
       </div>
 

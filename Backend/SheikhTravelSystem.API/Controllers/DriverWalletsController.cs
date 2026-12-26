@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.DriverWallets.DTOs;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(FinancePermissions.DriverWalletView)]
 [Route("api/driver-wallets")]
 public class DriverWalletsController : BaseApiController

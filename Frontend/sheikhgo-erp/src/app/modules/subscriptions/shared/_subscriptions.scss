@@ -269,12 +269,13 @@
   // ── Dialog ────────────────────────────────────────────────────────────────────────────
   // The backdrop carries `.sgs` itself (a dialog is not inside a page's `.sgs` root).
   &.sgs-backdrop, .sgs-backdrop {
-    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 1200;
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); z-index: 2000;
     display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; overflow-y: auto;
+    isolation: isolate;
   }
   .sgs-dialog {
     background: #fff; border-radius: 12px; width: 100%; max-width: 520px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
-    display: flex; flex-direction: column; min-width: 0;
+    display: flex; flex-direction: column; min-width: 0; position: relative; z-index: 1;
 
     &.wide { max-width: 640px; }
     .head { padding: 16px 20px 0; }

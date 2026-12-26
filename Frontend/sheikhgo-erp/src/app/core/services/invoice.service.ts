@@ -18,7 +18,14 @@ export class InvoiceService {
     if (filter?.bookingId) params = params.set('bookingId', filter.bookingId);
     if (filter?.tripId) params = params.set('tripId', filter.tripId);
     if (filter?.customerId) params = params.set('customerId', filter.customerId);
+    if (filter?.issuedFrom) params = params.set('issuedFrom', filter.issuedFrom);
+    if (filter?.issuedTo) params = params.set('issuedTo', filter.issuedTo);
     return this.http.get<PagedResult<Invoice>>(this.base, { params });
+  }
+
+  /** Every invoice of the current filter in one page, for the client-side CSV (as PaymentService.exportCsv). */
+  exportCsv(filter?: InvoiceFilter): Observable<PagedResult<Invoice>> {
+    return this.getAll(1, 10000, filter);
   }
 
   getBillingSummary(): Observable<InvoiceBillingSummary> {

@@ -593,7 +593,7 @@ export interface HistoryReplayBundle {
 }
 
 /** Mirrors backend HistorySegmentKinds — change one, change the other. */
-export type HistorySegmentKind = 'trip' | 'stop' | 'parking';
+export type HistorySegmentKind = 'trip' | 'stop' | 'parking' | 'no_data';
 
 /** A standstill shorter than the minimum stop, kept inside its trip. */
 export interface HistoryTimelineBriefStop {
@@ -653,6 +653,8 @@ export interface HistoryTimelineDay {
   /** Every standstill listed under the day: stops and parking together. */
   stopCount: number;
   parkingCount: number;
+  /** Minutes of the no-data periods listed under the day. Absent on an older API. */
+  noDataMinutes?: number;
 }
 
 /** The KPI strip: the sum of the days. */
@@ -669,6 +671,11 @@ export interface HistoryTimelineTotals {
   avgSpeedKmh: number;
   /** Driving minutes that are an estimate because no fix arrived (part of drivingMinutes). */
   noSignalMinutes: number;
+  /**
+   * The tracker sent nothing while the vehicle was running: neither driving nor stopped.
+   * drivingMinutes + stoppedMinutes + noDataMinutes = windowMinutes. Absent on an older API.
+   */
+  noDataMinutes?: number;
 }
 
 export interface HistoryTimeline {

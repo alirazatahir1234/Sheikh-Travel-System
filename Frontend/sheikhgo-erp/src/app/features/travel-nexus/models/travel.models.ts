@@ -3,6 +3,9 @@
  * Backend/SheikhTravelSystem.Application/Features/TravelNexus/Common/TravelValues.cs — change both together.
  */
 
+/** The plan module the TravelNexus API requires (TenantModuleCatalog.TravelAgencyModuleCode). */
+export const TRAVEL_MODULE_CODE = 'TRAVEL_AGENCY';
+
 export const TRAVEL_PERMISSIONS = {
   view: 'Travel.View',
   settings: 'Travel.Settings',

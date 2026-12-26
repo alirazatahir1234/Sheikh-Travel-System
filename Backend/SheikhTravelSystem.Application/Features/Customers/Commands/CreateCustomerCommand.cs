@@ -18,11 +18,9 @@ public class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCo
 {
     public CreateCustomerCommandValidator()
     {
-        RuleFor(x => x.Customer.FullName).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Customer.Phone).NotEmpty();
-        RuleFor(x => x.Customer.FatherOrHusbandName).MaximumLength(200).When(x => !string.IsNullOrEmpty(x.Customer.FatherOrHusbandName));
-        RuleFor(x => x.Customer.Gender).MaximumLength(20).When(x => !string.IsNullOrEmpty(x.Customer.Gender));
-        RuleFor(x => x.Customer.Nationality).MaximumLength(120).When(x => !string.IsNullOrEmpty(x.Customer.Nationality));
+        CustomerFieldRules.Apply(this,
+            x => x.Customer.FullName, x => x.Customer.Phone, x => x.Customer.Email, x => x.Customer.Address,
+            x => x.Customer.CNIC, x => x.Customer.FatherOrHusbandName, x => x.Customer.Gender, x => x.Customer.Nationality);
     }
 }
 
@@ -31,7 +29,8 @@ public class CreateCustomerCommandHandler(ICustomerRepository customerRepository
 {
     public async Task<ApiResponse<int>> Handle(CreateCustomerCommand request, CancellationToken cancellationToken)
     {
-        var result = await customerRepository.CreateAsync(request.Customer, cancellationToken);
+        var customer = request.Customer with { CNIC = CustomerIdentityNumber.Normalize(request.Customer.CNIC) };
+        var result = await customerRepository.CreateAsync(customer, cancellationToken);
         if (!result.Success)
             return ApiResponse<int>.FailResponse(result.ErrorMessage!);
 

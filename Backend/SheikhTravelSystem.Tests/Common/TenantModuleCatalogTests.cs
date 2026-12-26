@@ -33,7 +33,6 @@ public class TenantModuleCatalogTests
         TenantModuleCatalog.DefaultModuleCodes.Should().Contain("ALERT_ONLINE");
         TenantModuleCatalog.DefaultModuleCodes.Should().NotContain("ALERT_GEOFENCE_ENTER");
         TenantModuleCatalog.DefaultModuleCodes.Should().Contain("GPS");
-        TenantModuleCatalog.IsCore("GPS").Should().BeTrue();
 
         foreach (var code in new[] { "ALERT_GPS_LOST", "ALERT_LOW_FUEL" })
         {

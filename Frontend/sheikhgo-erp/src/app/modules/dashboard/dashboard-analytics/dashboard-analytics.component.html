@@ -6,25 +6,31 @@
 
   <div class="analytics-grid">
     <stb-info-card title="Weekly revenue" [subtitle]="('{c} from bookings · last 7 days' | currencyText)" icon="show_chart" class="chart-card chart-card--revenue">
-      <div class="chart-meta" *ngIf="!loading">
+      <div class="chart-meta" *ngIf="!loading && !revenueFailed && !revenueUnavailable">
         <span class="meta-val">{{ revenueTotal | money }}</span>
         <span class="meta-lbl">{{ '{c} this week' | currencyText }}</span>
-        <span class="meta-trend" *ngIf="revenueTrend && revenueTrend !== '—'"
+        <span class="meta-trend" *ngIf="revenueTrend || revenueTrendDetail"
               [class.is-up]="revenueTrendUp === true"
               [class.is-down]="revenueTrendUp === false">
           {{ revenueTrend }}
-          <span class="meta-trend-detail">vs prior week</span>
+          <span class="meta-trend-detail" *ngIf="revenueTrendDetail">{{ revenueTrendDetail }}</span>
         </span>
       </div>
       <div class="chart-meta-skeleton stb-shimmer-block" *ngIf="loading" aria-hidden="true"></div>
-      <div class="chart-wrap" *ngIf="!loading; else revenueSkeleton">
-        <canvas #revenueCanvas aria-label="Weekly revenue chart"></canvas>
-      </div>
-      <p class="chart-empty-hint stb-muted" *ngIf="!loading && revenueTotal === 0">No booking revenue in the last 7 days yet.</p>
+      <ng-container *ngIf="!loading; else revenueSkeleton">
+        <div class="chart-wrap" *ngIf="revenueHasData">
+          <canvas #revenueCanvas role="img" aria-label="Weekly revenue chart"></canvas>
+        </div>
+        <p class="chart-empty-hint chart-empty-hint--error" *ngIf="revenueFailed" role="status">
+          Booking revenue could not be loaded. Use Refresh to try again.
+        </p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && revenueUnavailable">{{ revenueUnavailable }}</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!revenueFailed && !revenueUnavailable && !revenueHasData">No booking revenue in the last 7 days yet.</p>
+      </ng-container>
     </stb-info-card>
 
     <stb-info-card title="Bookings by status" subtitle="Last 30 days" icon="pie_chart" class="chart-card chart-card--donut">
-      <div class="chart-donut-wrap" *ngIf="!loading; else donutSkeleton">
+      <div class="chart-donut-wrap" *ngIf="!loading && !bookingLoading; else donutSkeleton">
         <div class="chart-wrap chart-wrap--donut" *ngIf="bookingHasData">
           <canvas #bookingsCanvas aria-label="Bookings by status chart"></canvas>
           <div class="donut-center" *ngIf="bookingTotal > 0">
@@ -32,7 +38,11 @@
             <span class="donut-center__lbl">Bookings</span>
           </div>
         </div>
-        <p class="chart-empty-hint stb-muted" *ngIf="!bookingHasData">No booking status data for this period.</p>
+        <p class="chart-empty-hint chart-empty-hint--error" *ngIf="bookingFailed" role="status">
+          Booking status could not be loaded. Use Refresh to try again.
+        </p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!bookingFailed && bookingUnavailable">{{ bookingUnavailable }}</p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!bookingFailed && !bookingUnavailable && !bookingHasData">No booking status data for this period.</p>
       </div>
     </stb-info-card>
 
@@ -41,7 +51,10 @@
         <div class="chart-wrap chart-wrap--bar" *ngIf="fleetHasData">
           <canvas #fleetCanvas aria-label="Fleet utilization chart"></canvas>
         </div>
-        <p class="chart-empty-hint stb-muted" *ngIf="!fleetHasData">No fleet utilization data yet.</p>
+        <p class="chart-empty-hint chart-empty-hint--error" *ngIf="fleetFailed" role="status">
+          Fleet snapshot could not be loaded. Use Refresh to try again.
+        </p>
+        <p class="chart-empty-hint stb-muted" *ngIf="!fleetFailed && !fleetHasData">No fleet utilization data yet.</p>
       </div>
     </stb-info-card>
   </div>

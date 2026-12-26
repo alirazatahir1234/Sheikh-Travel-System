@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.Bookings.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.BookingsModuleCode, LogFirst = true)]
 [RequirePermission(OperationsPermissions.BookingView)]
 /// <summary>
 /// Manages booking operations.

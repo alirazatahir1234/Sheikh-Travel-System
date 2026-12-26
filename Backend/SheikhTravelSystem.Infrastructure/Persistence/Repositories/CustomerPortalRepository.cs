@@ -4,6 +4,7 @@ using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.CustomerPortal;
 using SheikhTravelSystem.Application.Features.CustomerPortal.DTOs;
 using SheikhTravelSystem.Application.Features.CustomerPortal.Queries;
+using SheikhTravelSystem.Application.Features.GpsTracking.Services;
 using SheikhTravelSystem.Domain.Enums;
 
 namespace SheikhTravelSystem.Infrastructure.Persistence.Repositories;
@@ -498,30 +499,51 @@ public sealed class CustomerPortalRepository(IDbConnectionFactory dbFactory) : I
                 cancellationToken: cancellationToken));
     }
 
-    public async Task<(int Status, int? VehicleId)?> GetBookingStatusVehicleAsync(
+    public async Task<(int Status, int? VehicleId, DateTime PickupTime)?> GetBookingStatusVehicleAsync(
         int tenantId, int bookingId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        var head = await connection.QuerySingleOrDefaultAsync<(int Status, int? VehicleId)?>(
+        // Dapper maps a nullable tuple to null even when the row exists, so the Id says whether there is one.
+        var head = await connection.QuerySingleOrDefaultAsync<(int Id, int Status, int? VehicleId, DateTime PickupTime)>(
             new CommandDefinition(
-                "SELECT Status, VehicleId FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+                "SELECT Id, Status, VehicleId, PickupTime FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
                 new { Id = bookingId, TenantId = tenantId },
                 cancellationToken: cancellationToken));
-        return head;
+        return head.Id == 0 ? null : (head.Status, head.VehicleId, head.PickupTime);
     }
 
-    public async Task<(decimal? Speed, DateTime? UpdatedAt)?> GetVehicleLiveLocationAsync(
+    /// <summary>
+    /// <c>VehicleCurrentLocation</c> has no TenantId of its own, so the company is checked through
+    /// <c>Vehicles</c>. Its <c>LastUpdate</c> is the last contact, which keep-alives move forward while the
+    /// position stays old, so the time comes from the company's newest recorded fix. A fix refused as an
+    /// impossible jump never moved the vehicle and does not count.
+    /// </summary>
+    public async Task<PortalVehicleLiveLocation?> GetVehicleLiveLocationAsync(
         int tenantId, int vehicleId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QueryFirstOrDefaultAsync<(decimal? Speed, DateTime? UpdatedAt)?>(
+        var live = await connection.QueryFirstOrDefaultAsync<PortalVehicleLiveLocation>(
             new CommandDefinition(
-                @"SELECT loc.Speed, loc.Timestamp
+                @"SELECT loc.Speed, fix.RecordedAt AS UpdatedAt
                   FROM VehicleCurrentLocation loc
                   INNER JOIN Vehicles v ON v.Id = loc.VehicleId AND v.TenantId = @TenantId AND v.IsDeleted = 0
+                  CROSS APPLY (
+                      SELECT TOP 1 gp.RecordedAt
+                      FROM GpsPositions gp
+                      WHERE gp.VehicleId = loc.VehicleId AND gp.TenantId = @TenantId
+                        AND gp.RecordedAt <= loc.LastUpdate
+                        AND ISNULL(gp.GpsQualityCode, N'') <> @RefusedJump
+                      ORDER BY gp.RecordedAt DESC
+                  ) fix
                   WHERE loc.VehicleId = @VehicleId",
-                new { VehicleId = vehicleId, TenantId = tenantId },
+                new
+                {
+                    VehicleId = vehicleId,
+                    TenantId = tenantId,
+                    RefusedJump = GpsPositionQualityEvaluator.QualityImpossibleTeleport
+                },
                 cancellationToken: cancellationToken));
+        return live is null ? null : live with { UpdatedAt = GpsUtcDateTime.AsUtc(live.UpdatedAt) };
     }
 
     public async Task<string?> GetStartedBookingDriverPhoneAsync(
@@ -574,11 +596,13 @@ public sealed class CustomerPortalRepository(IDbConnectionFactory dbFactory) : I
         int tenantId, int bookingId, CancellationToken cancellationToken = default)
     {
         using var connection = dbFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<(int Status, DateTime PickupTime)?>(
+        // Dapper maps a nullable tuple to null even when the row exists, so the Id says whether there is one.
+        var row = await connection.QuerySingleOrDefaultAsync<(int Id, int Status, DateTime PickupTime)>(
             new CommandDefinition(
-                "SELECT Status, PickupTime FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
+                "SELECT Id, Status, PickupTime FROM Bookings WHERE Id = @Id AND IsDeleted = 0 AND TenantId = @TenantId",
                 new { Id = bookingId, TenantId = tenantId },
                 cancellationToken: cancellationToken));
+        return row.Id == 0 ? null : (row.Status, row.PickupTime);
     }
 
     public async Task CancelBookingAsync(int tenantId, int bookingId, CancellationToken cancellationToken = default)

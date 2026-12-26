@@ -4644,4 +4644,27 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get smsAlertsCouldNotSave => 'محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get setNewPasswordToSignIn =>
+      'سائن ان مکمل کرنے کے لیے نیا پاس ورڈ سیٹ کریں';
+
+  @override
+  String get passwordChangeRequired => 'پاس ورڈ تبدیل کرنا ضروری ہے';
+
+  @override
+  String get newPasswordMustBeDifferent =>
+      'نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے';
+
+  @override
+  String get noGpsTitle => 'آپ کی کمپنی کے پاس GPS ٹریکنگ نہیں ہے';
+
+  @override
+  String noGpsBody(String products) {
+    return 'یہ ایپ GPS اور گاڑیوں کے لیے ہے۔ آپ کی کمپنی کے پاس $products ہے: اسے ویب براؤزر میں کھولیں۔';
+  }
+
+  @override
+  String get noGpsStill =>
+      'ابھی بھی GPS ٹریکنگ نہیں ہے۔ شامل کرنے کے لیے اپنے ایڈمن سے کہیں۔';
 }

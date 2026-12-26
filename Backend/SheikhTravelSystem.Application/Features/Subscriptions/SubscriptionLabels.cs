@@ -26,8 +26,7 @@ public static class SubscriptionLabels
         if (string.Equals(code, EntitlementResolver.BillingModuleCode, StringComparison.OrdinalIgnoreCase)) return "Core";
         if (!ModulesByCode.TryGetValue(code, out var entry)) return "Platform";
         if (code.Equals("DASHBOARD", StringComparison.OrdinalIgnoreCase)
-            || code.Equals("ACCESS", StringComparison.OrdinalIgnoreCase)
-            || code.Equals("GPS", StringComparison.OrdinalIgnoreCase))
+            || code.Equals("ACCESS", StringComparison.OrdinalIgnoreCase))
             return "Core";
         return entry.Category switch
         {

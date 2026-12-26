@@ -46,6 +46,26 @@ public sealed record PlanVersionInfo(
     /// </summary>
     public decimal? PriceYearly { get; init; }
 
+    /// <summary>Modules that are part of the plan (add-ons not counted).</summary>
+    public IReadOnlyList<string> Modules { get; init; } = [];
+
+    /// <summary>Modules sold next to this plan for their own price, in the plan's currency.</summary>
+    public IReadOnlyList<AddOnPrice> AddOnPrices { get; init; } = [];
+
+    public bool IsFlat => PricingModel == SubscriptionPlanVersionSeed.PricingFlat;
+
+    /// <summary>"30 units, Monthly" for the history, or just "Monthly" on a flat plan, where units mean nothing.</summary>
+    public string TermsText(int units, BillingCycle cycle) => TermsText(PricingModel, units, cycle);
+
+    public static string TermsText(string pricingModel, int units, BillingCycle cycle, string separator = ", ")
+        => pricingModel == SubscriptionPlanVersionSeed.PricingFlat ? cycle.ToString() : $"{units} units{separator}{cycle}";
+
+    /// <summary>A plan without GPS is not counted in vehicles.</summary>
+    public bool IncludesGps => Modules.Contains(Common.TenantModuleCatalog.GpsModuleCode, StringComparer.OrdinalIgnoreCase);
+
+    public AddOnPrice? AddOnPrice(string moduleCode)
+        => AddOnPrices.FirstOrDefault(p => p.PriceMonthly > 0 && string.Equals(p.ModuleCode, moduleCode, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Amount of one billing period on this version. A flat plan ignores the unit count.</summary>
     public decimal PeriodAmount(int units, BillingCycle cycle)
         => SubscriptionPricing.PeriodAmount(
@@ -53,6 +73,27 @@ public sealed record PlanVersionInfo(
             PriceYearly,
             PricingModel == SubscriptionPlanVersionSeed.PricingFlat ? 1 : units,
             cycle, Discount(cycle), CurrencyCode);
+}
+
+/// <summary>Price of a module sold next to a plan: one amount per company, not per vehicle.</summary>
+/// <param name="PriceYearly">Exact price of a whole year; null = the monthly price × 12 less the plan's yearly discount.</param>
+public sealed record AddOnPrice(string ModuleCode, decimal PriceMonthly, decimal? PriceYearly = null);
+
+/// <summary>
+/// A paid module on a subscription. The price is the subscription's own copy, taken when the module
+/// was added, so a later price change on the plan does not touch it.
+/// </summary>
+/// <param name="EndsOn">Last day the module works. Null = it renews with the subscription.</param>
+public sealed record SubscriptionAddOn(
+    string ModuleCode,
+    decimal PriceMonthly,
+    decimal? PriceYearly,
+    DateOnly StartsOn,
+    DateOnly? EndsOn = null)
+{
+    public bool Renews => EndsOn is null;
+
+    public bool IsInForce(DateOnly today) => StartsOn <= today && (EndsOn is null || today <= EndsOn);
 }
 
 /// <summary>
@@ -109,12 +150,25 @@ public sealed record SubscriptionState(
     /// <summary>The subscription's own copy of the plan's yearly price (SG-47), taken with <see cref="UnitPrice"/>.</summary>
     public decimal? UnitPriceYearly { get; init; }
 
-    /// <summary>What one billing period costs: the subscription's own snapshot price, not the plan's list price.</summary>
-    public decimal RecurringAmount => SubscriptionPricing.PeriodAmount(
+    /// <summary>Paid modules next to the plan, on this subscription's cycle and in its currency.</summary>
+    public IReadOnlyList<SubscriptionAddOn> AddOns { get; init; } = [];
+
+    /// <summary>The renewal invoice of the period after the current one is already out.</summary>
+    public bool NextPeriodInvoiced { get; init; }
+
+    /// <summary>What one billing period of the plan alone costs: the subscription's own snapshot price, not the plan's list price.</summary>
+    public decimal PlanAmount => SubscriptionPricing.PeriodAmount(
         UnitPrice,
         UnitPriceYearly,
         PricingModel == SubscriptionPlanVersionSeed.PricingFlat ? 1 : LicensedUnits,
         Cycle, DiscountPct, CurrencyCode);
+
+    /// <summary>What one billing period of a paid module costs.</summary>
+    public decimal AddOnAmount(SubscriptionAddOn addOn) => SubscriptionPricing.PeriodAmount(
+        addOn.PriceMonthly, addOn.PriceYearly, 1, Cycle, DiscountPct, CurrencyCode);
+
+    /// <summary>What one billing period costs at renewal: the plan plus every paid module that renews.</summary>
+    public decimal RecurringAmount => PlanAmount + AddOns.Where(a => a.Renews).Sum(AddOnAmount);
 
     /// <summary>Monthly equivalent of <see cref="RecurringAmount"/>, two decimals (reporting only).</summary>
     public decimal MonthlyRecurring => SubscriptionPricing.MonthlyEquivalent(RecurringAmount, Cycle, CurrencyCode);

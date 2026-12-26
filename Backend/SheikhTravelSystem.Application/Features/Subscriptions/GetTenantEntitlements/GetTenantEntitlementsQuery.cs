@@ -31,7 +31,11 @@ public sealed class GetTenantEntitlementsQueryHandler(ISubscriptionRepository re
                             || o.RequestedAtUtc > utcNow.UtcDateTime.AddDays(-90))
                 .Select(o => SubscriptionViewBuilder.Override(o, data.PlanLimits))
                 .ToList(),
-            SubscriptionOperations.RowVersion(data.State));
+            SubscriptionOperations.RowVersion(data.State))
+        {
+            PaidModules = SubscriptionViewBuilder.PaidModules(data.State),
+            PaidModuleOffers = SubscriptionViewBuilder.PaidModuleOffers(data, today)
+        };
 
         await operations.AuditReadAsync(request.TenantId, "ViewEntitlements", ct);
         return ApiResponse<EntitlementsPageDto>.SuccessResponse(dto);

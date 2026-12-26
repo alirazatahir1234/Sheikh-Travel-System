@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Features.FatigueDetection;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [Route("api/fatigue-detection")]
 public class FatigueDetectionController : BaseApiController
 {

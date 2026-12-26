@@ -319,6 +319,11 @@
 .btn-compact {
   padding: 0.55rem 0.95rem;
   font-size: 0.85rem;
+
+  @media (max-width: 768px) {
+    min-height: 44px;
+    padding: 0.7rem 1.1rem;
+  }
 }
 
 .sr-only {

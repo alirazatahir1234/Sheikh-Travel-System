@@ -63,7 +63,9 @@ public sealed class GpsSimAlertService(
                 SUM(CASE WHEN DeliveryChannel IN (N'TrackerSimCall', N'ServerVoiceCall')
                           AND Status = N'Unanswered' THEN 1 ELSE 0 END) AS CallsUnanswered,
                 SUM(CASE WHEN DeliveryChannel IN (N'TrackerSimCall', N'ServerVoiceCall')
-                          AND Status IN (N'Failed', N'Unconfigured') THEN 1 ELSE 0 END) AS CallsFailed
+                          AND Status IN (N'Failed', N'Unconfigured') THEN 1 ELSE 0 END) AS CallsFailed,
+                SUM(CASE WHEN DeliveryChannel = N'TrackerCommand' AND Status = N'CommandSent' THEN 1 ELSE 0 END) AS TrackerCommandsSent,
+                SUM(CASE WHEN DeliveryChannel = N'TrackerCommand' AND Status = N'Failed' THEN 1 ELSE 0 END) AS TrackerCommandsFailed
             FROM GpsAlerts.NotificationLogs
             WHERE TenantId = @TenantId AND SentAtUtc BETWEEN @From AND @To;
 
@@ -99,7 +101,9 @@ public sealed class GpsSimAlertService(
             SyncedSimDevices: devices.Count(d => d.SyncedContactsCount > 0),
             PendingFirmwareVerificationDevices: devices.Count(d =>
                 string.Equals(d.FirmwareVerificationStatus, "PendingConfirmation", StringComparison.OrdinalIgnoreCase)),
-            DeviceSimStatuses: devices);
+            DeviceSimStatuses: devices,
+            TrackerCommandsSent: kpi.TrackerCommandsSent ?? 0,
+            TrackerCommandsFailed: kpi.TrackerCommandsFailed ?? 0);
     }
 
     public async Task<IReadOnlyList<DeviceAlertCapabilityDto>> GetCapabilitiesAsync(
@@ -246,9 +250,23 @@ public sealed class GpsSimAlertService(
                    c.GpsDeviceId, c.ContactName, c.PhoneNumber, c.MobileOperator, c.SlotIndex,
                    c.PreferredLanguage, c.ReceiveDirectTrackerSms, c.ReceiveServerSmsFallback,
                    c.ReceiveAutoVoiceCall, c.ReceivePush, c.SubscribedEventsJson,
-                   c.IsActive, c.IsSyncedToTracker, c.LastSyncedAt
+                   c.IsActive, c.IsSyncedToTracker, c.LastSyncedAt,
+                   ISNULL(sy.SyncedCount, 0) AS SyncedTrackerCount,
+                   ISNULL(tg.TargetCount, 0) AS TargetTrackerCount
             FROM GpsAlerts.CustomerAlertContacts c
             LEFT JOIN dbo.Vehicles v ON v.Id = c.VehicleId AND v.TenantId = c.TenantId AND v.IsDeleted = 0
+            OUTER APPLY (
+                SELECT COUNT(1) AS SyncedCount
+                FROM GpsAlerts.ContactTrackerSync s
+                INNER JOIN dbo.GpsDevices sd ON sd.Id = s.GpsDeviceId AND sd.TenantId = s.TenantId AND sd.IsDeleted = 0
+                WHERE s.TenantId = c.TenantId AND s.ContactId = c.Id
+            ) sy
+            OUTER APPLY (
+                SELECT COUNT(1) AS TargetCount
+                FROM dbo.GpsDevices td
+                WHERE td.TenantId = c.TenantId AND td.IsDeleted = 0
+                  AND (c.VehicleId IS NULL OR td.VehicleId = c.VehicleId)
+            ) tg
             WHERE c.TenantId = @TenantId
               AND (@VehicleId IS NULL OR c.VehicleId = @VehicleId OR c.VehicleId IS NULL)
             ORDER BY CASE WHEN c.VehicleId IS NULL THEN 1 ELSE 0 END, c.VehicleId, c.SlotIndex, c.Id;
@@ -275,7 +293,9 @@ public sealed class GpsSimAlertService(
             ParseStringList(r.SubscribedEventsJson),
             r.IsActive,
             r.IsSyncedToTracker,
-            r.LastSyncedAt)).ToList();
+            r.LastSyncedAt,
+            r.SyncedTrackerCount,
+            r.TargetTrackerCount)).ToList();
     }
 
     public async Task<int> UpsertContactAsync(
@@ -300,24 +320,10 @@ public sealed class GpsSimAlertService(
                 new { TenantId = tenantId, VehicleId = request.VehicleId.Value }, cancellationToken: ct));
             if (vExists == 0)
                 throw new NotFoundException("Vehicle", request.VehicleId.Value);
-
-            if (request.IsActive)
-            {
-                var activeCount = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
-                    SELECT COUNT(1)
-                    FROM GpsAlerts.CustomerAlertContacts
-                    WHERE TenantId = @TenantId AND VehicleId = @VehicleId AND IsActive = 1
-                      AND (@Id IS NULL OR Id <> @Id);
-                    """,
-                    new { TenantId = tenantId, VehicleId = request.VehicleId.Value, Id = (int?)(request.Id > 0 ? request.Id : null) },
-                    cancellationToken: ct));
-                if (activeCount >= MaxActiveContactsPerVehicle)
-                    throw new ConflictException(
-                        $"This vehicle already has {MaxActiveContactsPerVehicle} active alert contacts. " +
-                        "The tracker SIM only accepts 3 SOS numbers (EV26R hardware limit) — " +
-                        "disable an existing contact before adding another.");
-            }
         }
+
+        if (request.IsActive)
+            await EnsureSosSlotFreeAsync(conn, tenantId, request.Id > 0 ? request.Id : null, request.VehicleId, slot, ct);
 
         // GpsAlerts.OptOutNumbers may not exist yet on older environments; tolerate that.
         var isOptedOut = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
@@ -375,6 +381,11 @@ public sealed class GpsSimAlertService(
 
             if (updated == 0)
                 throw new NotFoundException("CustomerAlertContact", request.Id.Value);
+
+            // Number, slot or scope may have changed: the trackers must be synced again.
+            await conn.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM GpsAlerts.ContactTrackerSync WHERE TenantId = @TenantId AND ContactId = @Id;",
+                new { TenantId = tenantId, Id = request.Id.Value }, cancellationToken: ct));
             return request.Id.Value;
         }
 
@@ -411,10 +422,63 @@ public sealed class GpsSimAlertService(
     public async Task<bool> DeleteContactAsync(int tenantId, int contactId, CancellationToken ct = default)
     {
         using var conn = dbFactory.CreateConnection();
+        await conn.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM GpsAlerts.ContactTrackerSync WHERE TenantId = @TenantId AND ContactId = @Id;",
+            new { TenantId = tenantId, Id = contactId }, cancellationToken: ct));
         var rows = await conn.ExecuteAsync(new CommandDefinition(
             "DELETE FROM GpsAlerts.CustomerAlertContacts WHERE TenantId = @TenantId AND Id = @Id;",
             new { TenantId = tenantId, Id = contactId }, cancellationToken: ct));
         return rows > 0;
+    }
+
+    /// <summary>
+    /// A tracker holds fleet-wide contacts plus its own vehicle's contacts, in at most 3 SOS slots.
+    /// So a contact's slot must be free among those peers, and the peers plus it must fit in 3.
+    /// For a fleet-wide contact the peers are every active contact of the company.
+    /// </summary>
+    private static async Task EnsureSosSlotFreeAsync(
+        IDbConnection conn, int tenantId, int? contactId, int? vehicleId, int slot, CancellationToken ct)
+    {
+        var peers = (await conn.QueryAsync<SlotPeerRow>(new CommandDefinition("""
+            SELECT c.Id, c.VehicleId, c.ContactName, c.PhoneNumber, c.SlotIndex, v.RegistrationNumber AS PlateNumber
+            FROM GpsAlerts.CustomerAlertContacts c
+            LEFT JOIN dbo.Vehicles v ON v.Id = c.VehicleId AND v.TenantId = c.TenantId
+            WHERE c.TenantId = @TenantId AND c.IsActive = 1
+              AND (@Id IS NULL OR c.Id <> @Id)
+              AND (c.VehicleId IS NULL OR @VehicleId IS NULL OR c.VehicleId = @VehicleId);
+            """, new { TenantId = tenantId, Id = contactId, VehicleId = vehicleId }, cancellationToken: ct))).ToList();
+
+        var fleetWide = peers.Count(p => p.VehicleId is null);
+        var busiestVehicle = vehicleId.HasValue
+            ? peers.Count(p => p.VehicleId == vehicleId)
+            : peers.Where(p => p.VehicleId is not null).GroupBy(p => p.VehicleId).Select(g => g.Count()).DefaultIfEmpty(0).Max();
+        if (fleetWide + busiestVehicle + 1 > MaxActiveContactsPerVehicle)
+            throw new ConflictException(
+                $"A tracker holds at most {MaxActiveContactsPerVehicle} SOS numbers, and " +
+                (vehicleId.HasValue ? "this vehicle's tracker" : "a tracker in this fleet") +
+                $" already has {fleetWide + busiestVehicle} (fleet-wide contacts count on every tracker). " +
+                "Turn off an existing contact before adding another.");
+
+        var holder = peers.FirstOrDefault(p => p.SlotIndex == slot);
+        if (holder is null)
+            return;
+
+        var used = peers.Select(p => p.SlotIndex).ToHashSet();
+        var free = Enumerable.Range(1, MaxActiveContactsPerVehicle).Where(n => !used.Contains(n)).ToList();
+        var where = holder.VehicleId is null ? "all fleet vehicles" : (holder.PlateNumber ?? $"vehicle #{holder.VehicleId}");
+        throw new ConflictException(
+            $"SOS slot {slot} is already used by {holder.ContactName} ({holder.PhoneNumber}, {where}). " +
+            (free.Count > 0 ? $"Pick a free slot: {string.Join(", ", free)}." : "No slot is free."));
+    }
+
+    private sealed class SlotPeerRow
+    {
+        public int Id { get; init; }
+        public int? VehicleId { get; init; }
+        public string ContactName { get; init; } = string.Empty;
+        public string PhoneNumber { get; init; } = string.Empty;
+        public int SlotIndex { get; init; }
+        public string? PlateNumber { get; init; }
     }
 
     public async Task<IReadOnlyList<SimNotificationRuleDto>> GetRulesAsync(
@@ -677,7 +741,9 @@ public sealed class GpsSimAlertService(
     {
         using var conn = dbFactory.CreateConnection();
         var device = await conn.QueryFirstOrDefaultAsync<DeviceTargetRow>(new CommandDefinition("""
-            SELECT d.Id, d.VehicleId, d.Name, d.UniqueId, d.Model, d.SimNumber, d.TraccarDeviceId,
+            SELECT d.Id, d.VehicleId, d.Name, d.UniqueId, d.Model,
+                   COALESCE(NULLIF(LTRIM(RTRIM(d.SimNumber)), N''), NULLIF(LTRIM(RTRIM(d.Phone)), N'')) AS SimNumber,
+                   d.TraccarDeviceId,
                    COALESCE(d.TrackerModelKey, tm.CatalogKey, N'jimi_vg03') AS CatalogKey,
                    COALESCE(tb.Name, N'Jimi IoT') AS BrandName,
                    COALESCE(tm.Name, d.Model, N'JM-VG03') AS ModelName
@@ -690,13 +756,31 @@ public sealed class GpsSimAlertService(
         if (device is null)
             throw new NotFoundException("GpsDevice", gpsDeviceId);
 
+        var warnings = new List<string>();
         var cap = await ResolveDeviceCapabilityAsync(conn, tenantId, device.Id, device.CatalogKey, ct);
+        if (cap.Id == 0)
+            warnings.Add(
+                $"No capability profile exists for tracker model '{device.CatalogKey}', so no command can be built for it. " +
+                "Add one under Tracker Firmware Capabilities, or set the tracker's model in Fleet → Devices.");
+        else if (!cap.SupportsDirectTrackerSms && !cap.SupportsDirectTrackerVoiceCall)
+            warnings.Add($"The {cap.ModelName} profile says the tracker can neither SMS nor call from its own SIM, so nothing is sent.");
+
         var rules = await GetRulesAsync(tenantId, device.VehicleId, ct);
         var contacts = (await GetContactsAsync(tenantId, device.VehicleId, ct))
             .Where(c => c.IsActive && (c.ReceiveDirectTrackerSms || c.ReceiveAutoVoiceCall))
-            .OrderBy(c => c.VehicleId.HasValue ? 0 : 1)
-            .ThenBy(c => c.SlotIndex)
             .ToList();
+
+        var assignment = TrackerSimCommandCompiler.AssignSosSlots(
+            contacts.Select(c => new SosSlotCandidate(c.Id, c.ContactName, c.PhoneNumber, c.SlotIndex, c.VehicleId.HasValue)),
+            Math.Min(cap.MaxAuthorizedNumbers, MaxActiveContactsPerVehicle));
+        foreach (var (moved, deviceSlot) in assignment.Moved)
+            warnings.Add($"{moved.ContactName} asked for SOS slot {moved.SlotIndex}, which was taken: placed on slot {deviceSlot}.");
+        foreach (var dropped in assignment.Dropped)
+            warnings.Add($"{dropped.ContactName} ({dropped.PhoneNumber}) was not placed: all {assignment.Slots.Count} SOS slots are taken.");
+
+        if (!cap.SupportsDirectTrackerVoiceCall && cap.SupportsDirectTrackerSms && contacts.Any(c => c.ReceiveAutoVoiceCall)
+            && rules.Any(r => r.IsEnabled && r.AutoCallMode != "Off"))
+            warnings.Add($"The {cap.ModelName} cannot place calls from its SIM: Auto-Call contacts get the SMS only.");
 
         var geofences = await LoadCircularGeofencesAsync(conn, tenantId, ct);
 
@@ -708,14 +792,21 @@ public sealed class GpsSimAlertService(
             cap.SupportsPerEventSmsToggle,
             cap.SupportsDeviceSideGeofence,
             cap.MaxAuthorizedNumbers,
-            contacts.Select(c => c.PhoneNumber).ToList(),
+            assignment.SlotPhones,
             rules,
             geofences);
 
+        if (compiled.Count > 0 && assignment.Slots.All(s => s is null))
+            warnings.Add("No active contact has Tracker SMS or Auto-Call on: only the alarm switches are sent, no SOS numbers.");
+
         var outcomes = new List<TrackerProvisionCommandOutcomeDto>(compiled.Count);
         var sentCount = 0;
+        var numbersSent = false;
         var traccarConnected = device.TraccarDeviceId is > 0;
         var dispatchedAtUtc = DateTime.UtcNow;
+
+        if (sendViaGprs && !traccarConnected && compiled.Count > 0)
+            warnings.Add("This tracker is not linked to Traccar, so nothing can be sent over GPRS. Link it in Fleet → Devices, or SMS the payloads to the tracker SIM by hand.");
 
         foreach (var cmd in compiled)
         {
@@ -744,7 +835,16 @@ public sealed class GpsSimAlertService(
                         : (dispatch.Error ?? "Traccar command send failed — use direct SMS fallback.");
 
                     if (sent)
+                    {
                         sentCount++;
+                        if (cmd.Purpose == "AuthorizeNumbers")
+                            numbersSent = true;
+                    }
+
+                    await InsertLogAsync(conn, tenantId, null, null, device.VehicleId, device.Id, null,
+                        device.Name, device.SimNumber ?? "", cmd.EventType, "TrackerCommand", "SheikhGoServer", device.SimNumber,
+                        sent ? "CommandSent" : "Failed", 1, "TraccarGprsCommand", null, note,
+                        sent ? null : note, cmd.Payload, isTest: false, ct);
                 }
             }
 
@@ -752,18 +852,43 @@ public sealed class GpsSimAlertService(
                 cmd.Purpose, cmd.EventType, cmd.Payload, cmd.Description, sent, note));
         }
 
-        if (sendViaGprs && sentCount > 0 && contacts.Count > 0)
+        if (sendViaGprs && traccarConnected && compiled.Count > 0 && sentCount < compiled.Count)
+            warnings.Add($"{compiled.Count - sentCount} of {compiled.Count} command(s) were refused by Traccar (see each row). Sync again when the tracker is online.");
+
+        if (numbersSent)
         {
+            // The tracker now holds exactly these numbers (SOS,D cleared the rest): replace this
+            // tracker's sync rows, then refresh the contact-level flag the inbound path reads.
+            var placed = assignment.Slots
+                .Select((c, i) => (Contact: c, Slot: i + 1))
+                .Where(x => x.Contact is not null)
+                .Select(x => new { ContactId = x.Contact!.ContactId, DeviceSlot = x.Slot })
+                .ToList();
+
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+            await conn.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM GpsAlerts.ContactTrackerSync WHERE TenantId = @TenantId AND GpsDeviceId = @GpsDeviceId;",
+                new { TenantId = tenantId, GpsDeviceId = device.Id }, tx, cancellationToken: ct));
+            foreach (var p in placed)
+            {
+                await conn.ExecuteAsync(new CommandDefinition("""
+                    INSERT INTO GpsAlerts.ContactTrackerSync (TenantId, ContactId, GpsDeviceId, DeviceSlot)
+                    VALUES (@TenantId, @ContactId, @GpsDeviceId, @DeviceSlot);
+                    """, new { TenantId = tenantId, p.ContactId, GpsDeviceId = device.Id, p.DeviceSlot }, tx, cancellationToken: ct));
+            }
             await conn.ExecuteAsync(new CommandDefinition("""
-                UPDATE GpsAlerts.CustomerAlertContacts
-                SET IsSyncedToTracker = 1,
-                    LastSyncedAt = SYSUTCDATETIME(),
-                    GpsDeviceId = COALESCE(GpsDeviceId, @GpsDeviceId)
-                WHERE TenantId = @TenantId
-                  AND Id IN @Ids;
+                UPDATE c
+                SET IsSyncedToTracker = CASE WHEN EXISTS (
+                        SELECT 1 FROM GpsAlerts.ContactTrackerSync s
+                        WHERE s.TenantId = c.TenantId AND s.ContactId = c.Id) THEN 1 ELSE 0 END,
+                    LastSyncedAt = CASE WHEN c.Id IN @PlacedIds THEN SYSUTCDATETIME() ELSE c.LastSyncedAt END
+                FROM GpsAlerts.CustomerAlertContacts c
+                WHERE c.TenantId = @TenantId;
                 """,
-                new { TenantId = tenantId, GpsDeviceId = device.Id, Ids = contacts.Select(c => c.Id).ToArray() },
-                cancellationToken: ct));
+                new { TenantId = tenantId, PlacedIds = placed.Select(p => p.ContactId).DefaultIfEmpty(0).ToArray() },
+                tx, cancellationToken: ct));
+            tx.Commit();
         }
 
         var vg03Count = await conn.ExecuteScalarAsync<int>(new CommandDefinition("""
@@ -782,7 +907,138 @@ public sealed class GpsSimAlertService(
             CommandsSentViaGprs: sentCount,
             Commands: outcomes,
             JimiTechnicalInquiryEmail: SimAlertEventCatalog.BuildJimiTechnicalInquiryEmail(vg03Count),
-            DispatchedAtUtc: dispatchedAtUtc);
+            DispatchedAtUtc: dispatchedAtUtc,
+            Warnings: warnings);
+    }
+
+    public async Task<TrackerProvisionAllResultDto> ProvisionAllDevicesAsync(
+        int tenantId, int? userId, CancellationToken ct = default)
+    {
+        List<(int Id, string Name, int? TraccarDeviceId)> devices;
+        using (var conn = dbFactory.CreateConnection())
+        {
+            devices = (await conn.QueryAsync<(int Id, string Name, int? TraccarDeviceId)>(new CommandDefinition("""
+                SELECT d.Id, d.Name, d.TraccarDeviceId
+                FROM dbo.GpsDevices d
+                WHERE d.TenantId = @TenantId AND d.IsDeleted = 0
+                ORDER BY d.Name, d.Id;
+                """, new { TenantId = tenantId }, cancellationToken: ct))).ToList();
+        }
+
+        var results = new List<TrackerProvisioningResultDto>();
+        var skipped = new List<string>();
+        foreach (var d in devices)
+        {
+            if (d.TraccarDeviceId is not > 0)
+            {
+                skipped.Add($"{d.Name}: not linked to Traccar.");
+                continue;
+            }
+            try
+            {
+                results.Add(await ProvisionDeviceSimRulesAsync(tenantId, userId, d.Id, sendViaGprs: true, ct));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Sync all: tracker {GpsDeviceId} failed", d.Id);
+                skipped.Add($"{d.Name}: {ex.Message}");
+            }
+        }
+
+        return new TrackerProvisionAllResultDto(
+            DevicesAttempted: results.Count,
+            DevicesSynced: results.Count(r => r.CommandsSentViaGprs > 0),
+            CommandsSentViaGprs: results.Sum(r => r.CommandsSentViaGprs),
+            Results: results,
+            Skipped: skipped);
+    }
+
+    public async Task<TrackerAuthorizedNumbersClearResultDto> ClearDeviceAuthorizedNumbersAsync(
+        int oldTenantId, int vehicleId, int? userId, CancellationToken ct = default)
+    {
+        using var conn = dbFactory.CreateConnection();
+
+        // Only devices still in the OLD tenant — the handler calls this BEFORE flipping
+        // the vehicle to the new tenant/company. Devices with no Traccar link are listed
+        // in the result so the caller can write an audit line, but no command is sent.
+        var devices = (await conn.QueryAsync<(int Id, string Name, int? TraccarDeviceId)>(
+            new CommandDefinition("""
+                SELECT d.Id, d.Name, d.TraccarDeviceId
+                FROM dbo.GpsDevices d
+                WHERE d.TenantId = @TenantId AND d.VehicleId = @VehicleId AND d.IsDeleted = 0
+                ORDER BY d.Id;
+                """,
+                new { TenantId = oldTenantId, VehicleId = vehicleId },
+                cancellationToken: ct))).ToList();
+
+        var outcomes = new List<TrackerAuthorizedNumbersClearOutcomeDto>(devices.Count);
+        var clearedCount = 0;
+
+        foreach (var d in devices)
+        {
+            if (d.TraccarDeviceId is not > 0)
+            {
+                outcomes.Add(new TrackerAuthorizedNumbersClearOutcomeDto(
+                    d.Id, d.Name, TraccarConnected: false,
+                    SosClearSent: false, CenterClearSent: false,
+                    Error: "Device not linked to Traccar; clear via direct SMS."));
+                continue;
+            }
+
+            var sosOk = false;
+            var centerOk = false;
+            string? error = null;
+            try
+            {
+                var sos = await transportRouter.SendAsync(new GpsTransportSendRequest(
+                    Transport: "Traccar",
+                    TraccarDeviceId: d.TraccarDeviceId,
+                    TraccarType: "custom",
+                    Payload: "SOS,D,1,2,3#",
+                    Attributes: null,
+                    SmsPhone: null), ct);
+                sosOk = sos.Success;
+                if (!sos.Success) error = sos.Error;
+
+                var ctr = await transportRouter.SendAsync(new GpsTransportSendRequest(
+                    Transport: "Traccar",
+                    TraccarDeviceId: d.TraccarDeviceId,
+                    TraccarType: "custom",
+                    Payload: "CENTER,D#",
+                    Attributes: null,
+                    SmsPhone: null), ct);
+                centerOk = ctr.Success;
+                if (!ctr.Success) error = ctr.Error ?? error;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Clear authorized numbers failed for GpsDevice {GpsDeviceId}", d.Id);
+                error = ex.Message;
+            }
+
+            if (sosOk && centerOk) clearedCount++;
+
+            outcomes.Add(new TrackerAuthorizedNumbersClearOutcomeDto(
+                d.Id, d.Name, TraccarConnected: true,
+                SosClearSent: sosOk, CenterClearSent: centerOk,
+                Error: error));
+        }
+
+        var markedUnsynced = await conn.ExecuteAsync(new CommandDefinition("""
+            UPDATE GpsAlerts.CustomerAlertContacts
+            SET IsSyncedToTracker = 0,
+                LastSyncedAt = NULL
+            WHERE TenantId = @TenantId AND VehicleId = @VehicleId;
+            """,
+            new { TenantId = oldTenantId, VehicleId = vehicleId },
+            cancellationToken: ct));
+
+        return new TrackerAuthorizedNumbersClearResultDto(
+            VehicleId: vehicleId,
+            DevicesAttempted: devices.Count,
+            DevicesClearedViaGprs: clearedCount,
+            ContactsMarkedUnsynced: markedUnsynced,
+            Devices: outcomes);
     }
 
     public async Task<IReadOnlyList<TrackerCommandReplyDto>> GetTrackerCommandRepliesAsync(
@@ -1037,6 +1293,12 @@ public sealed class GpsSimAlertService(
             return 0;
 
         var cap = await ResolveDeviceCapabilityAsync(conn, trigger.TenantId, snapshot.gpsDeviceId, snapshot.catalogKey, ct);
+        // Contacts whose number this very tracker holds (its last Sync via GPRS sent SOS,A with them).
+        var syncedOnThisTracker = snapshot.gpsDeviceId is int syncDeviceId
+            ? (await conn.QueryAsync<int>(new CommandDefinition(
+                "SELECT ContactId FROM GpsAlerts.ContactTrackerSync WHERE TenantId = @TenantId AND GpsDeviceId = @GpsDeviceId;",
+                new { trigger.TenantId, GpsDeviceId = syncDeviceId }, cancellationToken: ct))).ToHashSet()
+            : [];
         var trackerSmsVerified = cap.SupportsDirectTrackerSms
                                  && string.Equals(cap.FirmwareVerificationStatus, "Verified", StringComparison.OrdinalIgnoreCase);
         var trackerCallVerified = cap.SupportsDirectTrackerVoiceCall
@@ -1059,7 +1321,7 @@ public sealed class GpsSimAlertService(
 
             // 1. Direct Tracker SIM SMS + Server SMS Fallback
             var handledByTrackerSim = false;
-            if (rule.TrackerSimSmsEnabled && contact.ReceiveDirectTrackerSms && trackerSmsVerified && contact.IsSyncedToTracker)
+            if (rule.TrackerSimSmsEnabled && contact.ReceiveDirectTrackerSms && trackerSmsVerified && syncedOnThisTracker.Contains(contact.Id))
             {
                 handledByTrackerSim = true;
                 await InsertLogAsync(conn, trigger.TenantId, null, eventLogId, trigger.VehicleId, snapshot.gpsDeviceId, contact.Id,
@@ -1086,7 +1348,7 @@ public sealed class GpsSimAlertService(
                 var trackerHandledCall = false;
                 if (rule.AutoCallMode is "TrackerSim" or "TrackerThenServerFallback"
                     && trackerCallVerified
-                    && contact.IsSyncedToTracker)
+                    && syncedOnThisTracker.Contains(contact.Id))
                 {
                     trackerHandledCall = true;
                     await InsertLogAsync(conn, trigger.TenantId, null, eventLogId, trigger.VehicleId, snapshot.gpsDeviceId, contact.Id,
@@ -1469,14 +1731,17 @@ public sealed class GpsSimAlertService(
                    COALESCE(d.TrackerModelKey, tm.CatalogKey, N'jimi_vg03') AS CatalogKey,
                    COALESCE(tb.Name, N'Jimi IoT') AS BrandName,
                    COALESCE(tm.Name, d.Model, N'JM-VG03') AS ModelName,
-                   d.SimNumber,
+                   COALESCE(NULLIF(LTRIM(RTRIM(d.SimNumber)), N''), NULLIF(LTRIM(RTRIM(d.Phone)), N'')) AS SimNumber,
                    CASE WHEN d.LastSeenAt IS NOT NULL AND d.LastSeenAt > DATEADD(MINUTE, -30, GETUTCDATE())
                         THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsOnline,
                    CASE WHEN d.TraccarDeviceId IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsTraccarLinked,
                    d.LastSeenAt,
-                   COALESCE(cap.SupportsDirectTrackerSms, CAST(1 AS BIT)) AS SupportsDirectTrackerSms,
+                   -- Same fallback as ResolveDeviceCapabilityAsync (what Sync via GPRS really uses):
+                   -- no profile = no direct SMS, no call, ServerFallbackOnly.
+                   COALESCE(cap.SupportsDirectTrackerSms, CAST(0 AS BIT)) AS SupportsDirectTrackerSms,
                    COALESCE(cap.SupportsDirectTrackerVoiceCall, CAST(0 AS BIT)) AS SupportsDirectTrackerVoiceCall,
-                   COALESCE(cap.FirmwareVerificationStatus, N'PendingConfirmation') AS FirmwareVerificationStatus,
+                   COALESCE(cap.FirmwareVerificationStatus, N'ServerFallbackOnly') AS FirmwareVerificationStatus,
+                   CASE WHEN cap.FirmwareVerificationStatus IS NULL THEN CAST(0 AS BIT) ELSE CAST(1 AS BIT) END AS HasCapabilityProfile,
                    ISNULL(cnt.SyncedCount, 0) AS SyncedContactsCount
             FROM dbo.GpsDevices d
             LEFT JOIN dbo.Vehicles v ON v.Id = d.VehicleId AND v.IsDeleted = 0
@@ -1492,9 +1757,9 @@ public sealed class GpsSimAlertService(
             ) cap
             OUTER APPLY (
                 SELECT COUNT(1) AS SyncedCount
-                FROM GpsAlerts.CustomerAlertContacts cc
-                WHERE cc.TenantId = d.TenantId AND cc.IsActive = 1 AND cc.IsSyncedToTracker = 1
-                  AND (cc.GpsDeviceId = d.Id OR (d.VehicleId IS NOT NULL AND cc.VehicleId = d.VehicleId) OR cc.VehicleId IS NULL)
+                FROM GpsAlerts.ContactTrackerSync s
+                INNER JOIN GpsAlerts.CustomerAlertContacts cc ON cc.Id = s.ContactId AND cc.TenantId = s.TenantId AND cc.IsActive = 1
+                WHERE s.TenantId = d.TenantId AND s.GpsDeviceId = d.Id
             ) cnt
             WHERE d.TenantId = @TenantId AND d.IsDeleted = 0
             ORDER BY IsOnline DESC, d.Name;
@@ -1519,7 +1784,8 @@ public sealed class GpsSimAlertService(
             r.SupportsDirectTrackerSms,
             r.SupportsDirectTrackerVoiceCall,
             r.FirmwareVerificationStatus,
-            r.SyncedContactsCount)).ToList();
+            r.SyncedContactsCount,
+            r.HasCapabilityProfile)).ToList();
     }
 
     private static async Task<(string vehicleName, string plate, double lat, double lng, decimal speed, string? simNumber, int? traccarId, string? catalogKey, int? gpsDeviceId)>
@@ -1532,7 +1798,7 @@ public sealed class GpsSimAlertService(
                    COALESCE(vcl.Latitude, 31.5204) AS Latitude,
                    COALESCE(vcl.Longitude, 74.3587) AS Longitude,
                    CAST(COALESCE(vcl.Speed, d.LastSpeed, 0) AS DECIMAL(10,2)) AS SpeedKmh,
-                   d.SimNumber,
+                   COALESCE(NULLIF(LTRIM(RTRIM(d.SimNumber)), N''), NULLIF(LTRIM(RTRIM(d.Phone)), N'')) AS SimNumber,
                    d.TraccarDeviceId,
                    COALESCE(d.TrackerModelKey, tm.CatalogKey, N'jimi_vg03') AS CatalogKey,
                    d.Id AS GpsDeviceId
@@ -1612,6 +1878,8 @@ public sealed class GpsSimAlertService(
         public int? CallsAnswered { get; init; }
         public int? CallsUnanswered { get; init; }
         public int? CallsFailed { get; init; }
+        public int? TrackerCommandsSent { get; init; }
+        public int? TrackerCommandsFailed { get; init; }
     }
 
     private sealed class CapabilityRow
@@ -1654,6 +1922,8 @@ public sealed class GpsSimAlertService(
         public bool IsActive { get; init; }
         public bool IsSyncedToTracker { get; init; }
         public DateTime? LastSyncedAt { get; init; }
+        public int SyncedTrackerCount { get; init; }
+        public int TargetTrackerCount { get; init; }
     }
 
     private sealed class RuleRow
@@ -1728,8 +1998,9 @@ public sealed class GpsSimAlertService(
         public DateTime? LastSeenAt { get; init; }
         public bool SupportsDirectTrackerSms { get; init; }
         public bool SupportsDirectTrackerVoiceCall { get; init; }
-        public string FirmwareVerificationStatus { get; init; } = "PendingConfirmation";
+        public string FirmwareVerificationStatus { get; init; } = "ServerFallbackOnly";
         public int SyncedContactsCount { get; init; }
+        public bool HasCapabilityProfile { get; init; }
     }
 
     private sealed class SnapshotRow

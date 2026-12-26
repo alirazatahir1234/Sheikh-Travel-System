@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
+import { authErrorMessage } from '../auth-error-message';
 
 @Component({
   standalone: false,
@@ -44,7 +45,7 @@ export class ForgotPasswordComponent {
         this.loading = false;
         // Still show success-style messaging for enumeration safety when API returns 200;
         // on network/5xx show a soft error.
-        this.toast.error(err?.error?.message || 'Could not send reset email. Try again shortly.');
+        this.toast.error(authErrorMessage(err, 'Could not send reset email. Try again shortly.'));
       }
     });
   }

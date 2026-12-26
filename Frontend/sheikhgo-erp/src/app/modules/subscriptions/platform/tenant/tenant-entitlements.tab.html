@@ -86,6 +86,45 @@
         </table>
       </div>
 
+      @if (data.paidModules?.length || (canChangePlan && data.paidModuleOffers?.length)) {
+        <div class="sgs-card">
+          <div class="sgs-card-head">
+            <div>
+              <h2 class="sgs-section-title">Paid modules</h2>
+              <span class="sgs-caption">Bought next to the plan and billed with it</span>
+            </div>
+          </div>
+          @for (item of data.paidModules; track item.moduleCode) {
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #f1f5f9">
+              <div>
+                <b>{{ item.name }}</b>
+                <div class="sgs-caption">
+                  {{ item.periodAmount | sgsMoney:item.currencyCode }} {{ perCycle(item.billingCycle) }} ·
+                  @if (item.endsOn) { ends on {{ item.endsOn | sgsDay:true }} } @else { since {{ item.startsOn | sgsDay:true }} }
+                </div>
+              </div>
+              @if (canChangePlan && !item.endsOn) {
+                <button type="button" class="sgs-btn small" (click)="openPaid('end', item)">End</button>
+              }
+            </div>
+          }
+          @if (canChangePlan) {
+            @for (offer of data.paidModuleOffers; track offer.moduleCode) {
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #f1f5f9">
+                <div>
+                  <b>{{ offer.name }}</b>
+                  <div class="sgs-caption">
+                    {{ offer.periodAmount | sgsMoney:offer.currencyCode }} {{ perCycle(offer.billingCycle) }}
+                    @if (offer.priceIsPlaceholder) { <span class="sgs-tag warn">Dummy price</span> }
+                  </div>
+                </div>
+                <button type="button" class="sgs-btn small primary" (click)="openPaid('add', offer)">+ Add</button>
+              </div>
+            }
+          }
+        </div>
+      }
+
       <div class="sgs-card">
         <div class="sgs-card-head">
           <div>
@@ -176,6 +215,20 @@
     <div class="sgs-field">
       <label for="sgs-ov-reason">Reason *</label>
       <textarea id="sgs-ov-reason" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="addReason" (ngModelChange)="addChanged()"></textarea>
+    </div>
+  </sgs-action-dialog>
+}
+
+@if (paid(); as p) {
+  <sgs-action-dialog [title]="(p.action === 'add' ? 'Add ' : 'End ') + p.item.name" [status]="t.status"
+                     [context]="t.tenantName + ' · ' + t.plan.planName + ' v' + t.plan.planVersion"
+                     [confirmLabel]="(p.action === 'add' ? 'Add ' : 'End ') + p.item.name" [danger]="p.action === 'end'"
+                     [preview]="paidPreview()" [previewLoading]="paidPreviewLoading()" [previewError]="paidPreviewError()"
+                     [confirmDisabled]="!!paidPreviewError()" [busy]="paidBusy()" [error]="paidError()"
+                     (closed)="paid.set(null)" (confirmed)="confirmPaid()">
+    <div class="sgs-field">
+      <label for="sgs-paid-reason">Reason *</label>
+      <textarea id="sgs-paid-reason" class="sgs-textarea" rows="2" maxlength="480" [(ngModel)]="paidReason"></textarea>
     </div>
   </sgs-action-dialog>
 }

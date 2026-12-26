@@ -16,6 +16,15 @@
 
   .kpi-card {
     border-left: 3px solid var(--stb-primary, #0f766e) !important;
+
+    // ADM-002: long KPI labels (e.g. "Tracker Voice-Call Commands") used to clip at narrow widths
+    // (col-md-3 on a 1024 px window). Let them wrap over two lines instead.
+    .card-body > .text-muted.small:first-child {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+      min-height: 2.5em; // keep every KPI the same visual height when one wraps and others don't.
+    }
   }
 }
 

@@ -49,6 +49,15 @@ export interface TenantPurgePreview {
 export const TENANT_SWITCHED_OFF_MESSAGE =
   'This company has been switched off by SheikhGo. Contact SheikhGo support to switch it back on.';
 
+/**
+ * What "Switched off" means for a company (Tenants.IsActive = 0, wire status `Deactivated`), in
+ * the words of the Companies screen's switch-off dialog. On the API: its users are refused at
+ * sign-in (SubscriptionLoginGate) and on every request with 403 `tenant_deactivated`
+ * (TenantSubscriptionAccessMiddleware). SheikhGo staff can still open the company.
+ */
+export const TENANT_SWITCHED_OFF_EXPLANATION =
+  "Its users can't sign in, and every request from them is refused, until it is switched on again.";
+
 export interface Tenant {
   id: number;
   name: string;
@@ -327,8 +336,47 @@ export function isAlertTypeModule(code: string | null | undefined): boolean {
   return (code || '').toUpperCase().startsWith('ALERT_');
 }
 
-/** Modules always included (GPS is core; FLEET + DASHBOARD are its dependencies). */
-export const ALWAYS_ON_MODULE_CODES = ['GPS', 'FLEET', 'DASHBOARD'] as const;
+/**
+ * The foundation every company has, whatever it buys (mirrors backend TenantModuleCatalog.CoreModuleCodes).
+ * GPS is not in here: GPS & Fleet, TravelNexus and Cargo are sold separately.
+ */
+export const ALWAYS_ON_MODULE_CODES = ['DASHBOARD', 'ACCESS'] as const;
+
+/** GPS and Rental bring Fleet along (mirrors backend TenantModuleCatalog.WithProductRules). */
+export function isFleetIncluded(selectedCodes: readonly string[]): boolean {
+  return selectedCodes.some(c => ['GPS', 'RENTAL'].includes((c || '').toUpperCase()));
+}
+
+/** Fleet Alerts and every alert type mean nothing without GPS. */
+export function isAlertModule(code: string | null | undefined): boolean {
+  return (code || '').toUpperCase() === ALERTS_MODULE_CODE || isAlertTypeModule(code);
+}
+
+/** What a chosen module list comes to: the foundation is always there, Fleet follows GPS and Rental, alerts need GPS. */
+export function withProductRules(codes: readonly string[]): string[] {
+  const next = [...codes];
+  const has = (code: string): boolean => next.some(c => c.toUpperCase() === code);
+  for (const code of ALWAYS_ON_MODULE_CODES) {
+    if (!has(code)) next.push(code);
+  }
+  if (isFleetIncluded(next) && !has('FLEET')) next.push('FLEET');
+  return has('GPS') ? next : next.filter(c => !isAlertModule(c));
+}
+
+/** What SheikhGo sells, each on its own. The code is the module that makes a company a customer of the product. */
+export type CompanyProductCode = 'GPS' | 'TRAVEL_AGENCY' | 'CARGO_CLEARANCE';
+
+export interface CompanyProduct {
+  code: CompanyProductCode;
+  name: string;
+  description: string;
+}
+
+export const COMPANY_PRODUCTS: readonly CompanyProduct[] = [
+  { code: 'GPS', name: 'GPS & Fleet', description: 'Live tracking, vehicles, drivers, fuel, maintenance and alerts' },
+  { code: 'TRAVEL_AGENCY', name: 'TravelNexus', description: 'Travel agency: enquiries, visas, Umrah, bookings and accounts' },
+  { code: 'CARGO_CLEARANCE', name: 'Cargo & Customs', description: 'Importers, shipments, customs clearance and warehouse' }
+];
 
 export const TENANT_PLAN_TIERS = ['Enterprise', 'Pro', 'Starter'] as const;
 
@@ -481,6 +529,8 @@ export const MODULE_ICONS: Record<string, string> = {
   FLEET: 'local_shipping',
   GPS: 'my_location',
   RENTAL: 'car_rental',
+  TRAVEL_AGENCY: 'flight_takeoff',
+  CARGO_CLEARANCE: 'inventory_2',
   /** Roads / route catalog — independent of Bookings & Trips. */
   TRAVEL: 'alt_route',
   /** Opt-in bookings + trips (not in DEFAULT_TENANT_MODULE_CODES). */
@@ -528,6 +578,21 @@ export interface PublishedPlan {
   offerYearly: boolean;
   invoiceLeadDays: number;
   defaultModuleCodes: string[];
+  /** Flat = one price per company; PerUnit = per vehicle. */
+  pricingModel?: 'PerUnit' | 'Flat';
+  /** The plan's price is a dummy one, not agreed yet. */
+  priceIsPlaceholder?: boolean;
+  /** Modules sold next to this plan for their own price. */
+  addOnPrices?: AddOnPrice[];
+}
+
+/** The price of a module sold next to a plan, per company. */
+export interface AddOnPrice {
+  moduleCode: string;
+  priceMonthly: number;
+  /** Exact price of a whole year; null = twelve months less the plan's yearly discount. */
+  priceYearly?: number | null;
+  priceIsPlaceholder?: boolean;
 }
 
 export interface ProvisionTenantRequest {

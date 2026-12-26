@@ -5,6 +5,7 @@ using SheikhTravelSystem.Application.Common.Interfaces;
 using SheikhTravelSystem.Application.Common.Interfaces.Repositories;
 using SheikhTravelSystem.Application.Features.GpsTracking.Traccar;
 using SheikhTravelSystem.Application.Features.GpsTracking.Trackers;
+using SheikhTravelSystem.Application.Features.Vehicles;
 
 namespace SheikhTravelSystem.Application.Features.GpsTracking.Trackers.Commands;
 
@@ -22,6 +23,9 @@ public class RegisterTrackerCommandValidator : AbstractValidator<RegisterTracker
         RuleFor(x => x.Tracker.Name)
             .NotEmpty()
             .MaximumLength(100);
+        RuleFor(x => x.Tracker.Name)
+            .Must(VehicleFieldRules.IsPlainText)
+            .WithMessage(VehicleFieldRules.PlainTextMessage("Device name"));
 
         RuleFor(x => x.Tracker.Category)
             .NotEmpty()
@@ -66,6 +70,9 @@ public class UpdateTrackerCommandValidator : AbstractValidator<UpdateTrackerComm
     public UpdateTrackerCommandValidator()
     {
         RuleFor(x => x.Tracker.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Tracker.Name)
+            .Must(VehicleFieldRules.IsPlainText)
+            .WithMessage(VehicleFieldRules.PlainTextMessage("Device name"));
         RuleFor(x => x.Tracker.UniqueId)
             .Matches(@"^\d{15}$")
             .When(x => !string.IsNullOrWhiteSpace(x.Tracker.UniqueId))

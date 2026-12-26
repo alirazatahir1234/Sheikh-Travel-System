@@ -364,3 +364,23 @@ mat-spinner { display: inline-block; }
   .console, .bulk { grid-template-columns: 1fr; }
   .roster { position: static; max-height: 360px; }
 }
+
+// Phone: 44pt tap targets, single-column lists, roster search full-width, and the
+// tab strip can overflow horizontally without wrapping. The command editor panels
+// stack, and padding shrinks to 12px so each card has room to breathe at 375px.
+@media (max-width: 640px) {
+  .cc { padding: 12px; font-size: 13.5px; }
+  .cc-head { gap: 10px; margin-bottom: 10px; }
+  .cc-title { font-size: 19px; }
+  .cc-sub { font-size: 12.5px; }
+  .cc-head-stats { gap: 6px; }
+  .hs { font-size: 11.5px; padding: 5px 8px; }
+  .cc-tabs { gap: 2px; margin-bottom: 12px; }
+  .cc-tabs button { padding: 10px 10px; font-size: 12.5px; min-height: 44px; }
+  .btn { height: 42px; padding: 0 16px; font-size: 13.5px; } // 44pt tap target
+  .btn.sm { height: 36px; padding: 0 12px; font-size: 12.5px; }
+  .appr-main { min-width: 0; }
+  .bulk-tools { gap: 8px; }
+  .bulk-tools .roster-search { min-width: 0; width: 100%; }
+  .veh-main, .centre { min-width: 0; }
+}

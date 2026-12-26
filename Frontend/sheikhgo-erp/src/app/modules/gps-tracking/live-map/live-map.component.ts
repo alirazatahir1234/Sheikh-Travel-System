@@ -2230,6 +2230,8 @@ export class LiveMapComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // backgroundColor matches .map-container — avoids WebGL black flash before tiles paint.
     // Custom glass toolbar owns zoom; disable Maps default zoom to prevent bottom-right collisions.
+    // gestureHandling 'greedy' = one-finger pan on touch devices (default 'auto' forces two fingers
+    // when the map doesn't fill the viewport, which blocks mobile users).
     const mapOptions: google.maps.MapOptions = {
       center: { lat: 30.3753, lng: 69.3451 },
       zoom: 6,
@@ -2240,6 +2242,7 @@ export class LiveMapComponent implements OnInit, AfterViewInit, OnDestroy {
       streetViewControl: false,
       fullscreenControl: false,
       zoomControl: false,
+      gestureHandling: 'greedy',
       // Advanced Markers require a Map ID; DEMO_MAP_ID works for local/dev without Cloud Map Management.
       mapId: (environment as { googleMapsMapId?: string }).googleMapsMapId?.trim() || 'DEMO_MAP_ID'
     };

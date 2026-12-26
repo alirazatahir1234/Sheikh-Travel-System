@@ -1,7 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, OnDestroy, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { Observable, Subscription, TimeoutError, asyncScheduler, finalize, throttleTime, throwIfEmpty, timeout } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+import { TenantContextService } from '../../core/services/tenant-context.service';
 import {
   DeviceHealthSnapshot,
   DeviceTamperEvent,
@@ -35,12 +40,85 @@ type GuardianTab =
   | 'rules'
   | 'soc';
 
+/** The lists behind the tabs. Each is fetched only when its tab is opened. */
+type GuardianList =
+  | 'alerts'
+  | 'incidents'
+  | 'deliveries'
+  | 'immobilization'
+  | 'deviceHealth'
+  | 'tamper'
+  | 'unknownAlarms'
+  | 'rules'
+  | 'operators'
+  | 'packages';
+
+type GuardianListState = 'loading' | 'ready' | 'error';
+
+/** Why the security overview could not be loaded, in words the page can show. */
+export interface GuardianLoadFailure {
+  message: string;
+  /** True when asking again cannot change the answer (signed out, plan, permission): auto-refresh stops. */
+  needsUserAction: boolean;
+}
+
+/** Fallback refresh while the live feed is not connected. */
+export const GUARDIAN_POLL_INTERVAL_MS = 30_000;
+/** A load that has not answered by now is reported as failed, so the page never waits forever. */
+export const GUARDIAN_LOAD_TIMEOUT_MS = 30_000;
+/** Live events arrive in bursts; they trigger at most one refresh per this many milliseconds. */
+export const GUARDIAN_LIVE_REFRESH_GAP_MS = 5_000;
+/** Page size the API applies to the tab lists; a list this long may have more rows than shown. */
+const GUARDIAN_LIST_PAGE_SIZE = 100;
+
+export function describeGuardianLoadFailure(err: unknown): GuardianLoadFailure {
+  if (err instanceof TimeoutError) {
+    return {
+      message: 'The security overview is taking too long to load. Check your connection and try again.',
+      needsUserAction: false,
+    };
+  }
+  if (!(err instanceof HttpErrorResponse)) {
+    return { message: 'The security overview did not finish loading. Try again.', needsUserAction: false };
+  }
+
+  const body: unknown = err.error;
+  const serverMessage = body && typeof body === 'object'
+    ? String((body as Record<string, unknown>)['message'] ?? '').trim()
+    : '';
+
+  switch (err.status) {
+    case 0:
+      return { message: 'Cannot reach the server. Check your internet connection and try again.', needsUserAction: false };
+    case 401:
+      return { message: 'Your session has ended. Sign in again to see Guardian AI.', needsUserAction: true };
+    case 402:
+      return {
+        message: serverMessage || "Guardian AI is not available on this company's current plan.",
+        needsUserAction: true,
+      };
+    case 403:
+      return {
+        message: serverMessage && serverMessage !== 'Forbidden'
+          ? serverMessage
+          : 'You do not have permission to view Guardian AI for this company.',
+        needsUserAction: true,
+      };
+    default:
+      return {
+        message: serverMessage || 'Could not load the Guardian AI security overview. Try again.',
+        needsUserAction: false,
+      };
+  }
+}
+
 @Component({
   selector: 'app-guardian-ai-dashboard',
   standalone: true,
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     GuardianLiveMapComponent,
     GuardianVehicleProfileDrawerComponent,
     GuardianIncidentDetailComponent,
@@ -52,8 +130,12 @@ type GuardianTab =
         <div>
           <p class="eyebrow">
             SHEIKHGO GUARDIAN AI ·
-            <span [class.live-ok]="hubConnected()" [class.live-poll]="!hubConnected()">
-              {{ hubConnected() ? 'SIGNALR LIVE (POLLING PAUSED)' : 'POLLING (30S)' }}
+            <span class="feed-badge"
+                  [class.live-ok]="feedStatus().tone === 'live'"
+                  [class.live-poll]="feedStatus().tone === 'timer'"
+                  [class.live-off]="feedStatus().tone === 'off'"
+                  [attr.title]="feedStatus().hint">
+              {{ feedStatus().label }}
             </span>
             @if (activeTier(); as tier) {
               · <span class="tier-badge">{{ tier.name }}</span>
@@ -61,8 +143,15 @@ type GuardianTab =
           </p>
           <h1>Vehicle Security &amp; Anti-Theft Center</h1>
           <p class="subtitle">Detect Before Theft. Alert Instantly. Recover Intelligently.</p>
+          @if (allCompaniesView) {
+            <p class="scope-note" role="note">
+              <strong>Platform view — all companies.</strong>
+              These vehicles and alerts belong to every company. Pick a company in the header to work on one.
+            </p>
+          }
         </div>
-        <button class="btn-refresh" (click)="loadAll()" [disabled]="loading()">
+        <button type="button" class="btn-refresh" (click)="loadAll()" [disabled]="loading()"
+                [attr.aria-busy]="loading()">
           {{ loading() ? 'Refreshing...' : 'Refresh Telemetry' }}
         </button>
       </header>
@@ -72,6 +161,32 @@ type GuardianTab =
       }
       @if (notice()) {
         <div class="notice-banner">{{ notice() }}</div>
+      }
+
+      @if (loadFailure(); as failure) {
+        @if (overview()) {
+          <!-- A refresh failed: keep the last figures on screen and say how old they are. -->
+          <div class="error-banner stale-banner" role="alert">
+            <span>
+              {{ failure.message }}
+              @if (lastLoadedAt(); as at) { Showing the figures from {{ at | date:'shortTime' }}. }
+            </span>
+            <button type="button" class="btn-sm" (click)="loadAll()" [disabled]="loading()">Try again</button>
+          </div>
+        } @else {
+          <section class="state-panel state-panel-error" role="alert">
+            <h2>Guardian AI could not be loaded</h2>
+            <p>{{ failure.message }}</p>
+            <button type="button" class="btn-sm primary" (click)="loadAll()" [disabled]="loading()">
+              {{ loading() ? 'Trying again...' : 'Try again' }}
+            </button>
+          </section>
+        }
+      } @else if (!overview()) {
+        <section class="state-panel" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Loading the security overview…</p>
+        </section>
       }
 
       @if (overview(); as ov) {
@@ -115,29 +230,30 @@ type GuardianTab =
             Live Security Map ({{ mappedVehicles().length }})
           </button>
           <button [class.active]="tab() === 'alerts'" (click)="selectTab('alerts')">
-            Security Alerts ({{ alerts().length }})
+            Security Alerts ({{ ov.activeSecurityAlerts }} active)
           </button>
           <button [class.active]="tab() === 'incidents'" (click)="selectTab('incidents')">
             Theft Incidents ({{ ov.openTheftIncidents }})
           </button>
           <button [class.active]="tab() === 'deliveries'" (click)="selectTab('deliveries')">
-            Escalation Log ({{ deliveries().length }})
+            Escalation Log{{ listCount('deliveries', deliveries().length, true) }}
           </button>
           <button [class.active]="tab() === 'immobilization'" (click)="selectTab('immobilization')">
-            Immobilization &amp; Health ({{ immobilizationCommands().length }})
+            Immobilization &amp; Health{{ listCount('immobilization', immobilizationCommands().length, true) }}
           </button>
           <button [class.active]="tab() === 'tamper'" (click)="selectTab('tamper')">
-            Tamper &amp; Hardware ({{ tamperEvents().length }})
+            Tamper &amp; Hardware{{ listCount('tamper', tamperEvents().length, true) }}
           </button>
           <button [class.active]="tab() === 'rules'" (click)="selectTab('rules')">
-            Security Rules ({{ rules().length }})
+            Security Rules{{ listCount('rules', rules().length) }}
           </button>
           <button [class.active]="tab() === 'soc'" (click)="selectTab('soc')">
-            SOC &amp; Plans ({{ operators().length }})
+            SOC &amp; Plans{{ listCount('operators', operators().length) }}
           </button>
         </nav>
 
         @if (tab() === 'vehicles') {
+          @if (!allCompaniesView) {
           <div class="card auto-arm-bar">
             <label class="switch">
               <input type="checkbox"
@@ -155,7 +271,20 @@ type GuardianTab =
               When on, each Auto-mode vehicle arms after ignition off and disarms when the assigned driver starts it.
             </span>
           </div>
+          }
 
+          @if (ov.vehicles.length === 0) {
+            <section class="card state-panel">
+              <h2>No vehicles protected yet</h2>
+              <p>
+                Guardian AI watches the vehicles in the fleet. Add a vehicle and link its GPS tracker;
+                it then appears here, ready to arm.
+              </p>
+              @if (canOpenVehicles) {
+                <a class="btn-sm primary" routerLink="/vehicles">Go to Vehicles</a>
+              }
+            </section>
+          } @else {
           <div class="card">
             <table class="data-table">
               <thead>
@@ -228,6 +357,7 @@ type GuardianTab =
               </tbody>
             </table>
           </div>
+          }
 
           <app-guardian-vehicle-profile-drawer
             [vehicle]="selectedVehicle()"
@@ -293,7 +423,7 @@ type GuardianTab =
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="7" class="empty">No security alerts recorded yet.</td></tr>
+                  <tr><td colspan="7" class="empty">{{ emptyText('alerts', 'No security alerts recorded yet.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -347,7 +477,7 @@ type GuardianTab =
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="6" class="empty">No theft incidents reported.</td></tr>
+                  <tr><td colspan="6" class="empty">{{ emptyText('incidents', 'No theft incidents reported.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -392,7 +522,7 @@ type GuardianTab =
                     <td class="muted">{{ d.createdAt | date:'short' }}</td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="6" class="empty">No escalation deliveries queued yet.</td></tr>
+                  <tr><td colspan="6" class="empty">{{ emptyText('deliveries', 'No escalation deliveries queued yet.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -442,7 +572,7 @@ type GuardianTab =
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="6" class="empty">No immobilization commands recorded yet.</td></tr>
+                  <tr><td colspan="6" class="empty">{{ emptyText('immobilization', 'No immobilization commands recorded yet.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -475,7 +605,7 @@ type GuardianTab =
                     <td class="muted">{{ h.recordedAt | date:'short' }}</td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="5" class="empty">No device health snapshots recorded yet.</td></tr>
+                  <tr><td colspan="5" class="empty">{{ emptyText('deviceHealth', 'No device health snapshots recorded yet.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -510,7 +640,7 @@ type GuardianTab =
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="5" class="empty">No tamper or power events recorded.</td></tr>
+                  <tr><td colspan="5" class="empty">{{ emptyText('tamper', 'No tamper or power events recorded.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -543,7 +673,7 @@ type GuardianTab =
                     <td class="muted">{{ u.lastSeenAt | date:'short' }}</td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="5" class="empty">No unrecognized hardware alarms logged.</td></tr>
+                  <tr><td colspan="5" class="empty">{{ emptyText('unknownAlarms', 'No unrecognized hardware alarms logged.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -590,7 +720,7 @@ type GuardianTab =
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="4" class="empty">No SOC operators registered yet.</td></tr>
+                  <tr><td colspan="4" class="empty">{{ emptyText('operators', 'No SOC operators registered yet.') }}</td></tr>
                 }
               </tbody>
             </table>
@@ -623,6 +753,34 @@ type GuardianTab =
     .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #0f766e; margin: 0 0 4px; }
     .live-ok { color: #059669; }
     .live-poll { color: #d97706; }
+    .live-off { color: #b91c1c; }
+    .scope-note { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 13px; max-width: 640px; }
+    .stale-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .state-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 24px; text-align: center; color: #475569; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+    .state-panel h2 { margin: 0; font-size: 18px; font-weight: 700; color: #0f172a; }
+    .state-panel p { margin: 0; max-width: 520px; font-size: 14px; }
+    .state-panel-error { border-color: #fecaca; background: #fef2f2; }
+    .state-panel-error h2 { color: #991b1b; }
+    .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #e2e8f0; border-top-color: #0f766e; animation: guardian-spin 0.8s linear infinite; }
+    @keyframes guardian-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+    /* Phone: 24px page padding ate too much of a 375 viewport; tap targets up to 42px; data tables
+       keep their horizontal scroll (the .card already has overflow-x:auto). */
+    @media (max-width: 640px) {
+      .guardian-page { padding: 12px; }
+      h1 { font-size: 20px; }
+      .subtitle { font-size: 12.5px; }
+      .btn-refresh { padding: 11px 14px; min-height: 42px; }
+      .kpi-grid, .pkg-grid { grid-template-columns: 1fr; gap: 10px; }
+      .kpi-card { padding: 12px; }
+      .kpi-value { font-size: 24px; }
+      .tab-bar { gap: 6px; }
+      .tab-bar button { padding: 10px 12px; min-height: 42px; }
+      .scope-note, .error-banner, .notice-banner { padding: 10px 12px; font-size: 13px; }
+      .contacts-panel { padding: 12px; }
+      .contact-form input { min-height: 40px; }
+      .data-table th, .data-table td { padding: 10px 12px; }
+    }
     .tier-badge { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; padding: 1px 6px; border-radius: 6px; }
     h1 { font-size: 24px; font-weight: 700; margin: 0; color: #0f172a; }
     .subtitle { margin: 4px 0 0; color: #64748b; font-size: 13px; }
@@ -685,12 +843,37 @@ type GuardianTab =
 export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
   private readonly guardian = inject(GuardianAiService);
   private readonly realtime = inject(GuardianRealtimeService);
+  private readonly tenantContext = inject(TenantContextService);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private refreshTimer?: ReturnType<typeof setInterval>;
   private readonly subs = new Subscription();
+  /** One overview load at a time; a request made meanwhile is remembered and run once after it. */
+  private loadInFlight = false;
+  private reloadQueued = false;
+  private destroyed = false;
+
+  /**
+   * True only when the API answers with every company. It does that for a platform operator
+   * (Platform.Tenants.Manage, the API's IsPlatformSuperAdmin) whose requests carry no picked company
+   * (no X-Tenant-Id: "All companies" or none chosen). Other platform staff, such as an auditor with
+   * Tenants.View / DataRead only, get their own company's data then, so the page must not say "all companies".
+   * The shell rebuilds the page on a company switch, so this is fixed for the life of the page.
+   */
+  readonly allCompaniesView =
+    this.auth.hasPermission('Platform.Tenants.Manage') && this.tenantContext.overrideTenantId == null;
+  /** The empty state links to the vehicle list only for users who can open it. */
+  readonly canOpenVehicles = this.auth.hasPermission('Vehicle.View');
 
   readonly loading = signal(false);
   readonly hubConnected = signal(false);
+  /** Set when the last overview load failed; cleared by the next one that succeeds. */
+  readonly loadFailure = signal<GuardianLoadFailure | null>(null);
+  readonly lastLoadedAt = signal<Date | null>(null);
+  /** Timer and live refreshes stop after an answer that only the user can change (see loadFailure). */
+  readonly autoRefreshPaused = signal(false);
+  private readonly listState = signal<Partial<Record<GuardianList, GuardianListState>>>({});
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly tab = signal<GuardianTab>('vehicles');
@@ -728,20 +911,49 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
     return ids.size > 1;
   });
 
+  /** What the header says about how this page stays up to date, matching what is really happening. */
+  readonly feedStatus = computed<{ label: string; hint: string; tone: 'live' | 'timer' | 'off' }>(() => {
+    if (this.autoRefreshPaused()) {
+      return {
+        label: 'AUTO-REFRESH OFF',
+        hint: 'Automatic refresh stopped because the last load was refused. Use Try again or Refresh Telemetry.',
+        tone: 'off',
+      };
+    }
+    if (this.hubConnected()) {
+      return {
+        label: 'LIVE UPDATES ON',
+        hint: 'Connected to the live security feed. This page updates as events happen.',
+        tone: 'live',
+      };
+    }
+    const seconds = GUARDIAN_POLL_INTERVAL_MS / 1000;
+    return {
+      label: `AUTO-REFRESH EVERY ${seconds}S`,
+      hint: `The live security feed is not connected. This page reloads every ${seconds} seconds instead.`,
+      tone: 'timer',
+    };
+  });
+
+  constructor() {
+    // Registered before any request, so it runs before their teardown: a load ending because the
+    // page was left must not start the queued one.
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+    });
+  }
+
   ngOnInit(): void {
-    this.loadSettings();
+    // Arming settings belong to one company; the all-companies view has none to show.
+    if (!this.allCompaniesView) this.loadSettings();
     this.loadAll();
 
-    // Pause HTTP polling while SignalR is connected; resume automatically if hub disconnects.
+    // The timer is only the fallback: it stops while the live feed is connected and resumes if it drops.
     this.subs.add(
       this.realtime.connectionState.subscribe((ok) => {
         this.hubConnected.set(ok);
-        if (ok && this.refreshTimer) {
-          clearInterval(this.refreshTimer);
-          this.refreshTimer = undefined;
-        } else if (!ok && !this.refreshTimer) {
-          this.refreshTimer = setInterval(() => this.loadAll(), 30000);
-        }
+        if (ok) this.stopPolling();
+        else this.startPolling();
       })
     );
 
@@ -750,18 +962,44 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
         if (ev.eventName === 'SocEscalationReceived') {
           this.notice.set(`Live SOC Escalation: ${String(ev.payload['message'] ?? 'Critical security event')}`);
         }
-        this.loadAll();
       })
     );
 
-    this.refreshTimer = setInterval(() => this.loadAll(), 30000);
+    // Events come in bursts (one per vehicle, per rule). Reload for the first at once, then at most
+    // once per gap, so a busy fleet cannot keep the page permanently "Refreshing".
+    this.subs.add(
+      this.realtime.events
+        .pipe(throttleTime(GUARDIAN_LIVE_REFRESH_GAP_MS, asyncScheduler, { leading: true, trailing: true }))
+        .subscribe(() => this.autoRefresh())
+    );
+
+    this.startPolling();
     void this.realtime.connect();
   }
 
   ngOnDestroy(): void {
-    if (this.refreshTimer) clearInterval(this.refreshTimer);
+    this.destroyed = true;
+    this.stopPolling();
     this.subs.unsubscribe();
     void this.realtime.disconnect();
+  }
+
+  private startPolling(): void {
+    if (this.refreshTimer || this.destroyed) return;
+    this.refreshTimer = setInterval(() => this.autoRefresh(), GUARDIAN_POLL_INTERVAL_MS);
+  }
+
+  private stopPolling(): void {
+    if (!this.refreshTimer) return;
+    clearInterval(this.refreshTimer);
+    this.refreshTimer = undefined;
+  }
+
+  /** Refresh asked for by the timer or a live event, never by the user. */
+  private autoRefresh(): void {
+    // After "not allowed" the same request gets the same answer (and a warning toast) every time.
+    if (this.autoRefreshPaused()) return;
+    this.loadAll();
   }
 
   selectTab(next: GuardianTab): void {
@@ -780,46 +1018,122 @@ export class GuardianAiDashboardComponent implements OnInit, OnDestroy {
     return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
   }
 
+  /**
+   * Reloads the overview, KPIs and the open tab. Called by the user (Refresh, Try again, after an action)
+   * and by {@link autoRefresh}. Whatever happens to the request, the loading flag is cleared.
+   */
   loadAll(): void {
+    if (this.destroyed) return;
+    if (this.loadInFlight) {
+      // Never stack loads: answers could land out of order and the flag would flicker for ever.
+      this.reloadQueued = true;
+      return;
+    }
+    this.loadInFlight = true;
     this.loading.set(true);
     this.error.set(null);
 
-    this.guardian.getOverview().subscribe({
-      next: (ov) => {
-        this.overview.set(ov);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set(err?.error?.message || 'Failed to load Guardian AI security overview.');
-        this.loading.set(false);
-      }
-    });
+    this.guardian.getOverview()
+      .pipe(
+        timeout(GUARDIAN_LOAD_TIMEOUT_MS),
+        // A request cancelled underneath us completes without a value: treat that as a failure, not as "still loading".
+        throwIfEmpty(),
+        takeUntilDestroyed(this.destroyRef),
+        // Runs on success, error, timeout, cancellation and when the page is left.
+        finalize(() => this.finishLoad())
+      )
+      .subscribe({
+        next: (ov) => {
+          this.overview.set(ov);
+          this.lastLoadedAt.set(new Date());
+          this.loadFailure.set(null);
+          this.autoRefreshPaused.set(false);
+        },
+        error: (err: unknown) => {
+          const failure = describeGuardianLoadFailure(err);
+          this.loadFailure.set(failure);
+          this.autoRefreshPaused.set(failure.needsUserAction);
+        }
+      });
 
-    this.guardian.getKpis().subscribe({ next: (k) => this.kpis.set(k), error: () => {} });
-    this.guardian.getEntitlement().subscribe({ next: (t) => this.activeTier.set(t), error: () => {} });
+    this.guardian.getKpis().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (k) => this.kpis.set(k),
+      // Without fresh KPIs the cards show the overview figures only, never last time's extras.
+      error: () => this.kpis.set(null)
+    });
+    // The plan badge is one company's; the all-companies view has no single plan to show.
+    if (!this.allCompaniesView) {
+      this.guardian.getEntitlement().pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: (t) => this.activeTier.set(t), error: () => {} });
+    }
     this.loadActiveTab(this.tab());
+  }
+
+  private finishLoad(): void {
+    this.loadInFlight = false;
+    this.loading.set(false);
+    if (this.reloadQueued && !this.destroyed) {
+      this.reloadQueued = false;
+      this.loadAll();
+    }
   }
 
   private loadActiveTab(active: GuardianTab): void {
     if (active === 'alerts') {
-      this.guardian.getAlerts().subscribe({ next: (rows) => this.alerts.set(rows), error: () => this.error.set('Could not load security alerts.') });
+      this.loadList('alerts', this.guardian.getAlerts(), this.alerts, 'Could not load security alerts.');
     } else if (active === 'incidents') {
-      this.guardian.getIncidents().subscribe({ next: (rows) => this.incidents.set(rows), error: () => this.error.set('Could not load theft incidents.') });
-      this.guardian.getOperators().subscribe({ next: (rows) => this.operators.set(rows), error: () => {} });
+      this.loadList('incidents', this.guardian.getIncidents(), this.incidents, 'Could not load theft incidents.');
+      this.loadList('operators', this.guardian.getOperators(), this.operators);
     } else if (active === 'deliveries') {
-      this.guardian.getDeliveries().subscribe({ next: (rows) => this.deliveries.set(rows), error: () => this.error.set('Could not load escalation deliveries.') });
+      this.loadList('deliveries', this.guardian.getDeliveries(), this.deliveries, 'Could not load escalation deliveries.');
     } else if (active === 'immobilization') {
-      this.guardian.getImmobilizationCommands().subscribe({ next: (rows) => this.immobilizationCommands.set(rows), error: () => this.error.set('Could not load immobilization commands.') });
-      this.guardian.getDeviceHealth().subscribe({ next: (rows) => this.deviceHealth.set(rows), error: () => this.error.set('Could not load device health history.') });
+      this.loadList('immobilization', this.guardian.getImmobilizationCommands(), this.immobilizationCommands, 'Could not load immobilization commands.');
+      this.loadList('deviceHealth', this.guardian.getDeviceHealth(), this.deviceHealth, 'Could not load device health history.');
     } else if (active === 'tamper') {
-      this.guardian.getTamperEvents().subscribe({ next: (rows) => this.tamperEvents.set(rows), error: () => this.error.set('Could not load tamper events.') });
-      this.guardian.getUnknownAlarms().subscribe({ next: (rows) => this.unknownAlarms.set(rows), error: () => {} });
+      this.loadList('tamper', this.guardian.getTamperEvents(), this.tamperEvents, 'Could not load tamper events.');
+      this.loadList('unknownAlarms', this.guardian.getUnknownAlarms(), this.unknownAlarms);
     } else if (active === 'rules') {
-      this.guardian.getRules().subscribe({ next: (rows) => this.rules.set(rows), error: () => this.error.set('Could not load security rules.') });
+      this.loadList('rules', this.guardian.getRules(), this.rules, 'Could not load security rules.');
     } else if (active === 'soc') {
-      this.guardian.getOperators().subscribe({ next: (rows) => this.operators.set(rows), error: () => this.error.set('Could not load SOC operators.') });
-      this.guardian.getPackages().subscribe({ next: (rows) => this.packages.set(rows), error: () => this.error.set('Could not load Guardian packages.') });
+      this.loadList('operators', this.guardian.getOperators(), this.operators, 'Could not load SOC operators.');
+      this.loadList('packages', this.guardian.getPackages(), this.packages, 'Could not load Guardian packages.');
     }
+  }
+
+  /** Fetches one tab list and records whether it is loading, ready or failed. */
+  private loadList<T>(key: GuardianList, source: Observable<T[]>, target: WritableSignal<T[]>, failureMessage?: string): void {
+    // Rows already on screen stay there during a refresh; only a first load shows "Loading…".
+    if (this.listState()[key] !== 'ready') this.setListState(key, 'loading');
+    source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (rows) => {
+        target.set(rows);
+        this.setListState(key, 'ready');
+      },
+      error: () => {
+        this.setListState(key, 'error');
+        if (failureMessage) this.error.set(failureMessage);
+      }
+    });
+  }
+
+  private setListState(key: GuardianList, state: GuardianListState): void {
+    this.listState.update((all) => ({ ...all, [key]: state }));
+  }
+
+  /**
+   * Count for a tab label. Empty until that list has been fetched, so a tab never shows "(0)" just
+   * because nobody opened it yet. A capped list that came back full may have more rows than shown.
+   */
+  listCount(key: GuardianList, length: number, capped = false): string {
+    if (this.listState()[key] !== 'ready') return '';
+    return capped && length >= GUARDIAN_LIST_PAGE_SIZE ? ` (${GUARDIAN_LIST_PAGE_SIZE}+)` : ` (${length})`;
+  }
+
+  /** Text for a table with no rows: still loading, failed, or really empty. */
+  emptyText(key: GuardianList, whenEmpty: string): string {
+    const state = this.listState()[key];
+    if (state === 'ready') return whenEmpty;
+    return state === 'error' ? 'Could not load this list. Use Refresh Telemetry to try again.' : 'Loading…';
   }
 
   saveRule(r: SecurityRule): void {

@@ -93,7 +93,8 @@ public class Sg01CustomerPortalIsolationTests
         Normalize(MethodBody("GetLoyaltyAsync")).Should().Contain("c.TenantId = @TenantId");
         Normalize(MethodBody("GetWalletBalanceAsync")).Should().Contain("c.TenantId = @TenantId");
         Normalize(MethodBody("GetFavoriteRoutesAsync")).Should().Contain("c.TenantId = @TenantId");
-        Normalize(MethodBody("GetVehicleLiveLocationAsync")).Should().Contain("v.TenantId = @TenantId");
+        Normalize(MethodBody("GetVehicleLiveLocationAsync")).Should().Contain("v.TenantId = @TenantId")
+            .And.Contain("gp.TenantId = @TenantId");
         Normalize(MethodBody("GetVehicleSeatLayoutsAsync")).Should().Contain("v.TenantId = @TenantId");
     }
 

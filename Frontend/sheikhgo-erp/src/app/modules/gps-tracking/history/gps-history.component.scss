@@ -662,6 +662,19 @@ button {
   }
 }
 
+/* Phone: the toolbar's three segments + range + three right-side buttons are too much for a 375
+   row. Stretch the range to full width, let the mode/layer segs sit above it, drop the
+   `__end` group onto its own row so Export + Share + Reload are reachable. */
+@media (max-width: 640px) {
+  .hw-toolbar { padding: 8px; gap: 6px; border-radius: 12px; }
+  .hw-toolbar > .hw-seg { flex: 1 1 auto; justify-content: center; }
+  .hw-toolbar > .hw-seg .hw-seg__btn { flex: 1 1 auto; padding: 0 10px; font-size: 13px; }
+  .hw-toolbar__end { width: 100%; justify-content: space-between; margin-left: 0; order: 10; }
+  .hw-range { flex: 1 1 100%; height: 44px; order: 5; }
+  .hw-btn { height: 44px; padding: 0 12px; font-size: 13px; }
+  .hw-map { min-height: 320px; }
+}
+
 @media print {
   .hw-toolbar,
   .hw-hint,

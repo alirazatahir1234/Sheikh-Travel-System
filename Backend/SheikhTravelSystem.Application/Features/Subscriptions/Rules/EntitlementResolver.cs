@@ -30,10 +30,14 @@ public static class EntitlementResolver
     public static readonly IReadOnlyList<string> AllLimitKeys =
         [LimitVehicles, LimitGpsDevices, ..PlanLimitKeys];
 
-    /// <summary>Modules that keep working, read-only, while a tenant is Restricted.</summary>
+    /// <summary>
+    /// Modules that keep working, read-only, while a tenant is Restricted: the foundation and the records
+    /// of each product, so a TravelNexus or Cargo company can still open its files like a GPS company can.
+    /// </summary>
     private static readonly HashSet<string> RestrictedCore = new(StringComparer.OrdinalIgnoreCase)
     {
-        "DASHBOARD", "GPS", "FLEET", "ACCESS", AlertModuleCatalog.AlertsModuleCode, BillingModuleCode
+        "DASHBOARD", "GPS", "FLEET", "ACCESS", AlertModuleCatalog.AlertsModuleCode, BillingModuleCode,
+        TenantModuleCatalog.TravelAgencyModuleCode, TenantModuleCatalog.CargoClearanceModuleCode
     };
 
     public static bool IsRestrictedCore(string moduleCode)

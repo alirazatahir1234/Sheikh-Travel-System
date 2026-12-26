@@ -1,4 +1,5 @@
 using SheikhTravelSystem.Application.Common;
+using SheikhTravelSystem.Application.Features.Rentals;
 using SheikhTravelSystem.Application.Features.Rentals.DTOs;
 
 namespace SheikhTravelSystem.Application.Common.Interfaces.Repositories;
@@ -17,6 +18,12 @@ public interface IRentalRepository
 
     Task<bool> SoftDeleteRateAsync(int id, int tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The one active rate that prices this vehicle and rate type, or null when the company has none.
+    /// Precedence when several match: a rate for this vehicle beats the fleet default (no vehicle); among
+    /// equals the newest rate wins. Never throws for duplicates. A rate with no price (amount 0, saved before
+    /// rates had to be above zero) is never chosen, so it cannot price a booking at 0.
+    /// </summary>
     Task<RentalRateDto?> FindBestRateAsync(
         int tenantId, int vehicleId, string rateType, CancellationToken cancellationToken = default);
 
@@ -34,9 +41,16 @@ public interface IRentalRepository
         int tenantId, int vehicleId, DateTime startAt, DateTime endAt, int? excludeBookingId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Stores a draft booking and gives it the company's next rental number. Number and insert are one
+    /// transaction under a per-company lock, so two bookings created at the same moment never get the same
+    /// number. <paramref name="agreementTextFor"/> receives that number and returns the agreement text to
+    /// store (the default agreement quotes the number).
+    /// </summary>
     Task<int> CreateBookingAsync(
-        int tenantId, CreateRentalBookingDto dto, string rentalNumber, decimal totalAmount,
-        decimal depositAmount, decimal rateAmount, string? vehicleCategory, string? agreementText,
+        int tenantId, CreateRentalBookingDto dto, decimal totalAmount,
+        decimal depositAmount, decimal rateAmount, string? vehicleCategory,
+        Func<string, string?> agreementTextFor,
         int? createdBy, CancellationToken cancellationToken = default);
 
     Task<(string? Name, string? RegistrationNumber, string? Model)?> GetVehicleSnapshotAsync(
@@ -44,17 +58,43 @@ public interface IRentalRepository
 
     Task<string?> GetCustomerNameAsync(int customerId, int tenantId, CancellationToken cancellationToken = default);
 
-    Task<bool> UpdateBookingScheduleAsync(
+    /// <summary>
+    /// Moves a draft or confirmed booking to a new period unless a confirmed or picked-up booking of the same
+    /// vehicle overlaps it. The availability check and the write are one atomic step under a lock on the
+    /// vehicle's bookings, so two concurrent writes cannot both pass the check.
+    /// </summary>
+    Task<RentalWriteOutcome> UpdateBookingScheduleAsync(
         int id, int tenantId, DateTime startAt, DateTime endAt,
         string? pickupLocation, string? returnLocation, string? notes,
         CancellationToken cancellationToken = default);
 
-    Task<bool> UpdateBookingStatusAsync(
-        int id, int tenantId, string status, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Confirms a draft booking unless a confirmed or picked-up booking of the same vehicle overlaps its
+    /// period. Atomic in the same way as <see cref="UpdateBookingScheduleAsync"/>: of two concurrent confirms
+    /// for overlapping periods exactly one succeeds.
+    /// </summary>
+    Task<RentalWriteOutcome> ConfirmBookingAsync(int id, int tenantId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Cancels a draft or confirmed booking. False when the booking is missing or has moved on (picked up,
+    /// returned, closed, already cancelled) — the status is checked in the same statement that writes it.
+    /// </summary>
+    Task<bool> CancelBookingAsync(int id, int tenantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hands a confirmed booking's vehicle over. False when the booking is not confirmed (any more) or the
+    /// vehicle is still out on another rental of this company; the check and the write are one atomic step.
+    /// </summary>
     Task<bool> MarkPickedUpAsync(
         int id, int tenantId, DateTime pickedUpAt, int? odometer, string? fuelLevel, string? notes,
         string depositStatus, decimal depositHeld, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The number of a rental of this company that still has the vehicle (picked up, return not recorded),
+    /// other than <paramref name="exceptBookingId"/>; null when the vehicle is not out.
+    /// </summary>
+    Task<string?> FindUnreturnedRentalNumberAsync(
+        int tenantId, int vehicleId, int exceptBookingId, CancellationToken cancellationToken = default);
 
     Task<bool> MarkReturnedAsync(
         int id, int tenantId, DateTime returnedAt, int? odometer, string? fuelLevel, string? notes,
@@ -80,6 +120,4 @@ public interface IRentalRepository
     Task<RentalAvailabilityDto> CheckAvailabilityAsync(
         int tenantId, int vehicleId, DateTime from, DateTime to,
         CancellationToken cancellationToken = default);
-
-    Task<string> NextRentalNumberAsync(int tenantId, CancellationToken cancellationToken = default);
 }

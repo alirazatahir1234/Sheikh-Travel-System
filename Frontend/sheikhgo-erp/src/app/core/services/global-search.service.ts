@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { VehicleService } from './vehicle.service';
@@ -10,6 +10,7 @@ import { PaymentService } from './payment.service';
 import { FuelLogService } from './fuel-log.service';
 import { MaintenanceService } from './maintenance.service';
 import { NavItem, ResolvedMenu } from '../navigation/nav-models';
+import { EntitlementStore } from '../subscription/entitlement.store';
 import { formatMoney } from '../subscription/subscription.util';
 import { DEFAULT_CURRENCY } from '../models/platform.model';
 
@@ -41,6 +42,8 @@ export interface GlobalSearchOptions {
 
 @Injectable({ providedIn: 'root' })
 export class GlobalSearchService {
+  private readonly entitlements = inject(EntitlementStore);
+
   constructor(
     private vehicleService: VehicleService,
     private driverService: DriverService,
@@ -60,15 +63,17 @@ export class GlobalSearchService {
     const q = query.trim().toLowerCase();
     const moduleResults = this.searchModules(q, options.menu);
 
+    const nothing = of({ items: [] as never[] });
+
     return forkJoin({
-      vehicles: this.vehicleService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      drivers: this.driverService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      customers: this.customerService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      bookings: this.bookingService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      routes: this.routeService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      payments: this.paymentService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      fuelLogs: this.fuelLogService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))),
-      maintenance: this.maintenanceService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] })))
+      vehicles: this.has('FLEET') ? this.vehicleService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      drivers: this.has('FLEET') ? this.driverService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      customers: this.has('CRM') ? this.customerService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      bookings: this.has('BOOKINGS') ? this.bookingService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      routes: this.has('TRAVEL') ? this.routeService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      payments: this.has('FINANCE') ? this.paymentService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      fuelLogs: this.has('FLEET') ? this.fuelLogService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing,
+      maintenance: this.has('FLEET') ? this.maintenanceService.getAll(1, 100).pipe(catchError(() => of({ items: [] as never[] }))) : nothing
     }).pipe(
       map(({ vehicles, drivers, customers, bookings, routes, payments, fuelLogs, maintenance }) => {
         const results: SearchResult[] = [...moduleResults];
@@ -234,6 +239,15 @@ export class GlobalSearchService {
       }),
       catchError(() => of(moduleResults))
     );
+  }
+
+  /**
+   * Whether the API answers this list for the company (the same rule as [RequireProduct]): Fleet lists only
+   * with Fleet; the other lists also for a company with GPS, whose missing licence is only logged so far.
+   */
+  private has(module: string): boolean {
+    return this.entitlements.companyHasModule(module)
+      || (module !== 'FLEET' && this.entitlements.companyHasModule('GPS'));
   }
 
   /** Instant module/page matches from the resolved sidebar menu. */

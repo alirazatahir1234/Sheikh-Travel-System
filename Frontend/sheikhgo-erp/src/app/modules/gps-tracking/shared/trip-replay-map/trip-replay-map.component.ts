@@ -44,6 +44,24 @@ export interface HistoryCompareRouteOverlay {
   route: TripReplayPosition[];
 }
 
+/**
+ * Info-window HTML for an event dot. The label carries a geofence name (typed by a user) or an alarm name
+ * sent by the device, so it is text and never markup: InfoWindow.setContent renders its string as HTML.
+ */
+export function replayEventPopupHtml(label: string, when: string): string {
+  return `<strong>${escapeHtml(label)}</strong><br>${escapeHtml(when)}`;
+}
+
+/** Info-window HTML for a stop / parking dot. The address comes from the geocoder: text, never markup. */
+export function replayStopPopupHtml(kind: string, address: string | null | undefined, when: string, minutes: number): string {
+  const lines = splitDisplayAddress(address);
+  const primary = lines.primary || address?.trim() || 'Address unavailable';
+  const secondary = lines.secondary
+    ? `<br><span style="color:#64748b">${escapeHtml(lines.secondary)}</span>`
+    : '';
+  return `<strong>${escapeHtml(kind)} — ${escapeHtml(primary)}</strong>${secondary}<br>${escapeHtml(when)} · ${Number(minutes) || 0} min`;
+}
+
 @Component({
   standalone: false,
   selector: 'app-trip-replay-map',
@@ -697,7 +715,7 @@ export class TripReplayMapComponent implements AfterViewInit, OnChanges, OnDestr
           isGeofence ? 7 : 6,
           isGeofence ? '#7c3aed' : '#f59e0b',
           isGeofence ? '#a78bfa' : '#fbbf24',
-          `<strong>${evt.label ?? evt.type}</strong><br>${formatInZone(evt.time, {}, this.timeZoneId)}`
+          replayEventPopupHtml(evt.label ?? evt.type, formatInZone(evt.time, {}, this.timeZoneId))
         );
       });
     }
@@ -707,11 +725,6 @@ export class TripReplayMapComponent implements AfterViewInit, OnChanges, OnDestr
       if (isParking && !this.showParkingLayer) return;
       if (!isParking && !this.showStopsLayer) return;
       const kind = isParking ? 'Parking' : 'Stop';
-      const lines = splitDisplayAddress(stop.address);
-      const primary = lines.primary || stop.address?.trim() || 'Address unavailable';
-      const secondary = lines.secondary
-        ? `<br><span style="color:#64748b">${lines.secondary}</span>`
-        : '';
       const when = formatTimeInZone(stop.startTime, {
         hour: 'numeric',
         minute: '2-digit'
@@ -722,7 +735,7 @@ export class TripReplayMapComponent implements AfterViewInit, OnChanges, OnDestr
         isParking ? 8 : 7,
         isParking ? '#1d4ed8' : '#ca8a04',
         isParking ? '#93c5fd' : '#fde047',
-        `<strong>${kind} — ${primary}</strong>${secondary}<br>${when} · ${stop.durationMinutes} min`
+        replayStopPopupHtml(kind, stop.address, when, stop.durationMinutes)
       );
     });
 

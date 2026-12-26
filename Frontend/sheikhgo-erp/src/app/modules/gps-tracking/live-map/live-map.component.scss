@@ -1529,6 +1529,10 @@ a.glass-btn {
     box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
     transition: transform 0.25s ease;
     width: 100%;
+    /* Override desktop glass — a fixed sheet over a scrolling page must be opaque
+       or content underneath bleeds through and looks like an overlap bug. */
+    background: var(--stb-surface, #fff);
+    backdrop-filter: none;
   }
 
   .track-panel--sheet.track-panel--peek {
@@ -1799,7 +1803,8 @@ app-vehicle-detail-panel.track-detail-panel ::ng-deep .vdp {
 
 @media (max-width: 767px) {
   .track-page {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    /* Clear the 56px fixed bottom nav + 48px bottom-sheet peek handle + breathing. */
+    padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
   }
 
 .track-main {

@@ -1,6 +1,7 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../core/services/auth.service';
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
@@ -15,6 +16,7 @@ import {
   SimNotificationTemplate,
   TestSimAlertResult,
   TrackerCommandReply,
+  TrackerProvisionAllResult,
   TrackerProvisioningResult,
   UpsertCustomerAlertContactPayload
 } from '../../../core/services/gps-sim-alerts.service';
@@ -28,7 +30,7 @@ const REPLY_CLOCK_SLACK_MS = 10000;
 @Component({
   selector: 'app-gps-sim-alert-management',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './gps-sim-alert-management.component.html',
   styleUrls: ['./gps-sim-alert-management.component.scss']
 })
@@ -59,6 +61,11 @@ export class GpsSimAlertManagementComponent implements OnInit {
   logStatusFilter = '';
 
   savingRules = false;
+  /** Set after rules are saved: the trackers keep their old alarm settings until they are synced. */
+  rulesNeedTrackerSync = false;
+  showSyncAllConfirm = false;
+  syncingAll = false;
+  syncAllResult: TrackerProvisionAllResult | null = null;
   savingContact = false;
   provisioningDeviceId: number | null = null;
   provisionResult: TrackerProvisioningResult | null = null;
@@ -95,7 +102,7 @@ export class GpsSimAlertManagementComponent implements OnInit {
   testForm = {
     vehicleId: null as number | null,
     gpsDeviceId: null as number | null,
-    phoneNumber: '+923001234567',
+    phoneNumber: '',
     eventType: 'collision',
     language: 'en' as 'en' | 'ur',
     smsMode: 'TrackerSim' as 'TrackerSim'
@@ -173,43 +180,141 @@ export class GpsSimAlertManagementComponent implements OnInit {
     });
   }
 
+  /** Turns Tracker SIM SMS on for every active rule and saves at once. */
   toggleAllTrackerSms(enabled: boolean): void {
-    this.rules = this.rules.map(r => ({ ...r, trackerSimSmsEnabled: enabled }));
-  }
-
-  toggleAllAutoCalls(enabled: boolean): void {
+    // A server-side geofence crossing never reaches the tracker, so its SMS box stays as it is.
     this.rules = this.rules.map(r =>
-      r.supportsAutoCall
-        ? { ...r, autoCallMode: enabled ? 'TrackerSim' : 'Off' }
-        : r
-    );
+      this.isServerSideGeofence(r) ? r : { ...r, trackerSimSmsEnabled: enabled });
+    const count = this.rules.filter(r => r.isEnabled).length;
+    this.saveRules(`Tracker SIM SMS ${enabled ? 'on' : 'off'} for ${count} active event(s).`);
   }
 
-  saveRules(): void {
+  /**
+   * Auto-Call on for the Critical events whose tracker command can place a call, and saves at once.
+   * Nothing is changed when no tracker in this scope can call from its SIM.
+   */
+  toggleAllAutoCalls(enabled: boolean): void {
+    if (enabled && !this.ruleScopeCanCall) {
+      this.toast.warning('No tracker in this scope can place calls from its SIM (see Tracker Firmware Capabilities). Nothing changed.');
+      return;
+    }
+    let changed = 0;
+    this.rules = this.rules.map(r => {
+      if (!r.supportsAutoCall || r.priority !== 'Critical') return r;
+      changed++;
+      return { ...r, autoCallMode: enabled ? 'TrackerSim' : 'Off' };
+    });
+    this.saveRules(`Auto-Call ${enabled ? 'on' : 'off'} for ${changed} Critical event(s).`);
+  }
+
+  private isServerSideGeofence(r: SimNotificationRule): boolean {
+    return (r.eventType === 'geofence_enter' || r.eventType === 'geofence_exit') && r.geofenceEvaluationMode === 'ServerSide';
+  }
+
+  /** Trackers the Rules tab's policy applies to: the selected vehicle's, or every tracker for the company default. */
+  get ruleScopeDevices(): DeviceSimStatusItem[] {
+    const all = this.dashboard?.deviceSimStatuses ?? [];
+    return this.selectedRuleVehicleId == null ? all : all.filter(d => d.vehicleId === this.selectedRuleVehicleId);
+  }
+
+  get ruleScopeCanCall(): boolean {
+    return this.ruleScopeDevices.some(d => d.supportsDirectTrackerVoiceCall);
+  }
+
+  /** Trackers in the Rules scope that cannot call: their Auto-Call rows become SMS only. */
+  get ruleScopeNoCallDevices(): DeviceSimStatusItem[] {
+    return this.ruleScopeDevices.filter(d => !d.supportsDirectTrackerVoiceCall);
+  }
+
+  get ruleScopeNoCallLabel(): string {
+    return this.ruleScopeNoCallDevices.map(d => `${d.plateNumber || d.deviceName} (${d.modelName})`).join(', ');
+  }
+
+  saveRules(successMessage = 'Notification & Tracker SIM alert rules saved.'): void {
     this.savingRules = true;
     this.api.saveRules(this.selectedRuleVehicleId, this.rules).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.savingRules = false;
-        this.toast.success('Notification & Tracker SIM alert rules saved.');
+        this.rulesNeedTrackerSync = true;
+        this.toast.success(`${successMessage} Sync the trackers so they use the new settings.`);
         this.loadRules();
       },
-      error: () => {
+      error: err => {
         this.savingRules = false;
-        this.toast.error('Failed to save alert rules.');
+        this.toast.error(this.describeApiError(err, 'Failed to save alert rules.'));
+        this.loadRules();
+      }
+    });
+  }
+
+  get syncableDeviceCount(): number {
+    return (this.dashboard?.deviceSimStatuses ?? []).filter(d => d.isTraccarLinked).length;
+  }
+
+  syncAllTrackers(): void {
+    this.showSyncAllConfirm = false;
+    this.syncingAll = true;
+    this.api.provisionAllDevices().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: res => {
+        this.syncingAll = false;
+        this.syncAllResult = res;
+        this.rulesNeedTrackerSync = false;
+        this.toast.success(
+          `Sent ${res.commandsSentViaGprs} command(s) to ${res.devicesSynced} of ${res.devicesAttempted} tracker(s).`);
+        this.loadContacts();
+        this.refreshDashboardOnly();
+      },
+      error: err => {
+        this.syncingAll = false;
+        this.toast.error(this.describeApiError(err, 'Sync all trackers failed.'));
       }
     });
   }
 
   loadContacts(): void {
     this.api.getContacts(this.selectedContactVehicleId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => (this.contacts = list ?? []),
+      next: list => {
+        this.contacts = list ?? [];
+        if (!this.testForm.phoneNumber && this.contacts.length > 0) {
+          this.testForm.phoneNumber = this.contacts.find(c => c.isActive)?.phoneNumber ?? '';
+        }
+      },
       error: () => { /* surfaced via dashboard loadError */ }
     });
+  }
+
+  /**
+   * First SOS slot no active contact on the same tracker uses. A tracker holds the fleet-wide
+   * contacts plus its own vehicle's; a fleet-wide contact shares slots with every vehicle's.
+   */
+  nextFreeSlot(vehicleId: number | null, exceptContactId: number | null = null): number {
+    const used = new Set(
+      this.contacts
+        .filter(c => c.isActive && c.id !== exceptContactId)
+        .filter(c => vehicleId == null || c.vehicleId == null || c.vehicleId === vehicleId)
+        .map(c => c.slotIndex)
+    );
+    return [1, 2, 3].find(n => !used.has(n)) ?? 1;
+  }
+
+  onContactScopeChange(): void {
+    if (!this.contactForm.id) {
+      this.contactForm.slotIndex = this.nextFreeSlot(this.contactForm.vehicleId ?? null);
+    }
+  }
+
+  /** True when the form asks for Auto-Call but no tracker the contact would sit on can place calls. */
+  get contactAutoCallUnsupported(): boolean {
+    if (!this.contactForm.receiveAutoVoiceCall) return false;
+    const all = this.dashboard?.deviceSimStatuses ?? [];
+    const scope = this.contactForm.vehicleId == null ? all : all.filter(d => d.vehicleId === this.contactForm.vehicleId);
+    return scope.length > 0 && !scope.some(d => d.supportsDirectTrackerVoiceCall);
   }
 
   openNewContact(): void {
     this.contactForm = this.emptyContactForm();
     this.contactForm.vehicleId = this.selectedContactVehicleId;
+    this.contactForm.slotIndex = this.nextFreeSlot(this.selectedContactVehicleId);
     this.useCustomContactEvents = false;
     this.contactSelectedEvents.clear();
     this.showContactForm = true;
@@ -265,7 +370,7 @@ export class GpsSimAlertManagementComponent implements OnInit {
       },
       error: err => {
         this.savingContact = false;
-        this.toast.error(err?.error?.message || 'Unable to save contact.');
+        this.toast.error(this.describeApiError(err, 'Unable to save contact.'));
       }
     });
   }

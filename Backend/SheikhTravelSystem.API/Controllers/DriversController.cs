@@ -10,6 +10,7 @@ using SheikhTravelSystem.Domain.Enums;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 
 public class DriversController : BaseApiController
 {

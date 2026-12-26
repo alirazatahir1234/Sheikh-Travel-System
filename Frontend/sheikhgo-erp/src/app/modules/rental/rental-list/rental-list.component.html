@@ -185,6 +185,7 @@
                   id="rentalPickupLocation"
                   class="stb-input"
                   formControlName="pickupLocation"
+                  maxlength="200"
                   placeholder="Depot or address"
                   autocomplete="off" />
               </div>
@@ -198,6 +199,7 @@
                   id="rentalReturnLocation"
                   class="stb-input"
                   formControlName="returnLocation"
+                  maxlength="200"
                   placeholder="Return depot or address"
                   autocomplete="off" />
               </div>
@@ -216,9 +218,14 @@
                   min="0"
                   placeholder="0.00"
                   aria-label="Discount amount in currency"
-                  (change)="onCreateFieldChange()" />
+                  [class.is-invalid]="showFieldError('discountAmount')"
+                  (change)="onCreateFieldChange()"
+                  (blur)="createForm.get('discountAmount')?.markAsTouched()" />
                 <span class="rental-input-suffix" aria-hidden="true">{{ '{c}' | currencyText }}</span>
               </div>
+              <span class="rental-field-error" *ngIf="showFieldError('discountAmount')" role="alert">
+                {{ fieldErrorMessage('discountAmount') }}
+              </span>
             </div>
           </div>
         </fieldset>
@@ -227,6 +234,9 @@
       <p class="rental-quote" *ngIf="quoteText" aria-live="polite">
         <mat-icon aria-hidden="true">receipt_long</mat-icon>
         {{ quoteText }}
+      </p>
+      <p class="rental-field-error rental-quote-error" *ngIf="quoteError" role="alert">
+        {{ quoteError }}
       </p>
 
       <div class="rental-availability-result" *ngIf="availabilityResult as r" role="status">

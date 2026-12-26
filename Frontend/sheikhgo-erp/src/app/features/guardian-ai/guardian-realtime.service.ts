@@ -10,6 +10,12 @@ export interface GuardianRealtimeEvent {
   payload: Record<string, unknown>;
 }
 
+function isAlive(state: signalR.HubConnectionState): boolean {
+  return state === signalR.HubConnectionState.Connected
+    || state === signalR.HubConnectionState.Connecting
+    || state === signalR.HubConnectionState.Reconnecting;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GuardianRealtimeService implements OnDestroy {
   private readonly appConfig = inject(AppConfigService);
@@ -23,45 +29,56 @@ export class GuardianRealtimeService implements OnDestroy {
   readonly connectionState = this.connected$.asObservable();
 
   async connect(): Promise<void> {
-    if (this.hub?.state === signalR.HubConnectionState.Connected) {
-      this.connected$.next(true);
+    const current = this.hub;
+    if (current && isAlive(current.state)) {
+      // One live connection is enough: connected, or already on its way (connecting / reconnecting).
+      this.connected$.next(current.state === signalR.HubConnectionState.Connected);
       return;
     }
 
     const hubUrl = this.appConfig.apiUrl.replace(/\/api\/?$/, '/hubs/guardian');
-    this.hub = new signalR.HubConnectionBuilder()
+    const hub = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, { accessTokenFactory: () => this.auth.getToken() ?? '' })
       .configureLogging(signalRLogging())
       .withAutomaticReconnect([0, 2000, 5000, 10000])
       .build();
+    this.hub = hub;
 
-    this.hub.onreconnected(() => this.connected$.next(true));
-    this.hub.onreconnecting(() => this.connected$.next(false));
-    this.hub.onclose(() => this.connected$.next(false));
+    // A connection replaced by a newer one (page left and reopened) must not report state or events.
+    hub.onreconnected(() => this.reportState(hub, true));
+    hub.onreconnecting(() => this.reportState(hub, false));
+    hub.onclose(() => this.reportState(hub, false));
 
-    this.hub.on('ReceiveGuardianEvent', (payload: Record<string, unknown>) => {
-      this.events$.next({ eventName: 'ReceiveGuardianEvent', payload });
+    hub.on('ReceiveGuardianEvent', (payload: Record<string, unknown>) => {
+      if (this.hub === hub) this.events$.next({ eventName: 'ReceiveGuardianEvent', payload });
     });
 
-    this.hub.on('SocEscalationReceived', (payload: Record<string, unknown>) => {
-      this.events$.next({ eventName: 'SocEscalationReceived', payload });
+    hub.on('SocEscalationReceived', (payload: Record<string, unknown>) => {
+      if (this.hub === hub) this.events$.next({ eventName: 'SocEscalationReceived', payload });
     });
 
     try {
-      await this.hub.start();
-      this.connected$.next(true);
+      await hub.start();
+      this.reportState(hub, true);
     } catch {
-      this.connected$.next(false);
+      this.reportState(hub, false);
     }
   }
 
   async disconnect(): Promise<void> {
-    if (!this.hub) return;
-    try {
-      await this.hub.stop();
-    } catch { /* ignore */ }
+    const hub = this.hub;
+    if (!hub) return;
+    // Let go of it before the stop finishes: a connect() that arrives meanwhile builds its own
+    // connection, and this stop can no longer wipe that newer one out (it used to leak it).
     this.hub = undefined;
     this.connected$.next(false);
+    try {
+      await hub.stop();
+    } catch { /* ignore */ }
+  }
+
+  private reportState(hub: signalR.HubConnection, connected: boolean): void {
+    if (this.hub === hub) this.connected$.next(connected);
   }
 
   ngOnDestroy(): void {
