@@ -1,0 +1,192 @@
+<section class="page-hero">
+  <div class="container">
+    <p class="section-kicker">{{ 'download.kicker' | wsTranslate }}</p>
+    <h1>{{ 'download.title' | wsTranslate }}</h1>
+    <p>{{ 'download.lead' | wsTranslate }}</p>
+  </div>
+</section>
+
+<section class="section download-section">
+  <div class="container">
+    <div class="download-grid">
+      @if (device() === 'ios') {
+        <ng-container [ngTemplateOutlet]="iosCard" />
+        <ng-container [ngTemplateOutlet]="androidCard" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="androidCard" />
+        <ng-container [ngTemplateOutlet]="iosCard" />
+      }
+    </div>
+
+    @if (device() === 'other') {
+      <aside class="download-qr" data-testid="download-qr">
+        <img
+          src="/website/qr-download.svg"
+          width="148"
+          height="148"
+          loading="lazy"
+          decoding="async"
+          [alt]="'download.qr.alt' | wsTranslate"
+        />
+        <div>
+          <h2>{{ 'download.qr.title' | wsTranslate }}</h2>
+          <p>{{ 'download.qr.text' | wsTranslate }}</p>
+        </div>
+      </aside>
+    }
+
+    <aside class="download-account">
+      <mat-icon aria-hidden="true">badge</mat-icon>
+      <div class="download-account-copy">
+        <h2>{{ 'download.account.title' | wsTranslate }}</h2>
+        <p>{{ 'download.account.text' | wsTranslate }}</p>
+      </div>
+      <a routerLink="/request-demo" class="btn btn-primary">{{ 'nav.bookDemo' | wsTranslate }}</a>
+    </aside>
+  </div>
+</section>
+
+<ng-template #androidCard>
+  <article class="download-card" id="android" data-testid="download-android" [class.is-current]="device() === 'android'">
+    <header class="download-card-head">
+      <mat-icon aria-hidden="true">android</mat-icon>
+      <div>
+        <h2>{{ 'download.android.title' | wsTranslate }}</h2>
+        <p class="download-req">
+          {{ 'download.requires' | wsTranslate }} {{ downloads().android.minOs }} {{ 'download.orNewer' | wsTranslate }}
+        </p>
+      </div>
+      @if (device() === 'android') {
+        <span class="download-chip">{{ 'download.yourDevice' | wsTranslate }}</span>
+      }
+    </header>
+
+    @if (apk(); as file) {
+      @if (device() === 'android' && inAppBrowser()) {
+        <p class="download-hint" role="note" data-testid="download-inapp-hint">
+          <mat-icon aria-hidden="true">open_in_browser</mat-icon>
+          <span>{{ 'download.android.inAppHint' | wsTranslate }}</span>
+        </p>
+      }
+
+      <a
+        class="btn btn-primary download-cta"
+        data-testid="download-apk"
+        [href]="file.url"
+        rel="noopener"
+        (click)="track('apk')"
+      >
+        <mat-icon aria-hidden="true">download</mat-icon>
+        {{ 'download.android.apkCta' | wsTranslate }}
+      </a>
+      <p class="download-meta" data-testid="download-apk-meta">
+        {{ 'download.android.version' | wsTranslate }} {{ file.version }}
+        @if (apkSize()) {
+          <span aria-hidden="true"> · </span>{{ apkSize() }}
+        }
+        @if (apkReleased()) {
+          <span aria-hidden="true"> · </span>{{ apkReleased() }}
+        }
+      </p>
+    } @else if (!downloads().android.playUrl) {
+      <span class="btn download-cta is-disabled" aria-disabled="true" data-testid="download-android-soon">
+        {{ 'download.comingSoon' | wsTranslate }}
+      </span>
+      <p class="download-meta">
+        {{ 'download.android.comingSoonText' | wsTranslate }}
+        <a routerLink="/contact">{{ 'download.contactCta' | wsTranslate }}</a>
+      </p>
+    }
+
+    @if (downloads().android.playUrl; as playUrl) {
+      <a
+        class="btn download-cta"
+        [class.btn-primary]="!apk()"
+        [class.btn-outline]="!!apk()"
+        data-testid="download-play"
+        [href]="playUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        (click)="track('play')"
+      >
+        <mat-icon aria-hidden="true">shop</mat-icon>
+        {{ 'download.android.playCta' | wsTranslate }}
+      </a>
+    }
+
+    @if (apk(); as file) {
+      <h3>{{ 'download.stepsTitle' | wsTranslate }}</h3>
+      <ol class="download-steps">
+        <li>{{ 'download.android.step1' | wsTranslate }}</li>
+        <li>{{ 'download.android.step2' | wsTranslate }}</li>
+        <li>{{ 'download.android.step3' | wsTranslate }}</li>
+      </ol>
+      <p class="download-note">{{ 'download.android.updateNote' | wsTranslate }}</p>
+
+      <details class="download-verify">
+        <summary>{{ 'download.android.verifyTitle' | wsTranslate }}</summary>
+        <p>{{ 'download.android.verifyText' | wsTranslate }}</p>
+        <code dir="ltr" data-testid="download-apk-sha">{{ file.sha256 }}</code>
+      </details>
+    }
+  </article>
+</ng-template>
+
+<ng-template #iosCard>
+  <article class="download-card" id="ios" data-testid="download-ios" [class.is-current]="device() === 'ios'">
+    <header class="download-card-head">
+      <mat-icon aria-hidden="true">phone_iphone</mat-icon>
+      <div>
+        <h2>{{ 'download.ios.title' | wsTranslate }}</h2>
+        <p class="download-req">
+          {{ 'download.requires' | wsTranslate }} {{ downloads().ios.minOs }} {{ 'download.orNewer' | wsTranslate }}
+        </p>
+      </div>
+      @if (device() === 'ios') {
+        <span class="download-chip">{{ 'download.yourDevice' | wsTranslate }}</span>
+      }
+    </header>
+
+    @if (downloads().ios.appStoreUrl; as appStoreUrl) {
+      <a
+        class="btn btn-primary download-cta"
+        data-testid="download-appstore"
+        [href]="appStoreUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        (click)="track('appstore')"
+      >
+        <mat-icon aria-hidden="true">phone_iphone</mat-icon>
+        {{ 'download.ios.appStoreCta' | wsTranslate }}
+      </a>
+    } @else if (downloads().ios.testFlightUrl; as testFlightUrl) {
+      <a
+        class="btn btn-primary download-cta"
+        data-testid="download-testflight"
+        [href]="testFlightUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        (click)="track('testflight')"
+      >
+        <mat-icon aria-hidden="true">flight</mat-icon>
+        {{ 'download.ios.testFlightCta' | wsTranslate }}
+      </a>
+      <p class="download-meta">{{ 'download.ios.testFlightNote' | wsTranslate }}</p>
+
+      <h3>{{ 'download.stepsTitle' | wsTranslate }}</h3>
+      <ol class="download-steps">
+        <li>{{ 'download.ios.step1' | wsTranslate }}</li>
+        <li>{{ 'download.ios.step2' | wsTranslate }}</li>
+        <li>{{ 'download.ios.step3' | wsTranslate }}</li>
+      </ol>
+    } @else {
+      <span class="btn download-cta is-disabled" aria-disabled="true" data-testid="download-ios-soon">
+        {{ 'download.comingSoon' | wsTranslate }}
+      </span>
+      <p class="download-meta">
+        {{ 'download.ios.comingSoonText' | wsTranslate }}
+        <a routerLink="/contact">{{ 'download.contactCta' | wsTranslate }}</a>
+      </p>
+    }
+  </article>
+</ng-template>

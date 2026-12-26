@@ -51,12 +51,10 @@
           @for (link of storeLinks; track link.id) {
             <a
               class="mobile-store-link"
-              [class.is-placeholder]="!link.url"
-              [href]="storeHref(link)"
-              [attr.target]="link.url ? '_blank' : null"
-              [attr.rel]="link.url ? 'noopener noreferrer' : null"
-              [attr.aria-disabled]="!link.url ? 'true' : null"
-              (click)="onStoreActivate(link, $event)"
+              [class.is-placeholder]="!isAvailable(link)"
+              [routerLink]="downloadPath"
+              [fragment]="link.id"
+              (click)="onStoreActivate(link)"
             >
               <mat-icon aria-hidden="true">{{ link.id === 'ios' ? 'phone_iphone' : 'android' }}</mat-icon>
               <span class="mobile-store-copy">
@@ -101,15 +99,13 @@
         @for (link of storeLinks; track link.id) {
           <a
             class="mobile-store-link mobile-store-link--compact"
-            [class.is-placeholder]="!link.url"
-            [href]="storeHref(link)"
-            [attr.target]="link.url ? '_blank' : null"
-            [attr.rel]="link.url ? 'noopener noreferrer' : null"
-            [attr.aria-disabled]="!link.url ? 'true' : null"
-            (click)="onStoreActivate(link, $event)"
+            [class.is-placeholder]="!isAvailable(link)"
+            [routerLink]="downloadPath"
+            [fragment]="link.id"
+            (click)="onStoreActivate(link)"
           >
             {{ storeLabelKey(link.id) | wsTranslate }}
-            @if (!link.url) {
+            @if (!isAvailable(link)) {
               <span class="sr-only"> — {{ 'mobileApp.store.comingSoon' | wsTranslate }}</span>
             }
           </a>
