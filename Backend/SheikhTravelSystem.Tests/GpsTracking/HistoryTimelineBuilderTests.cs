@@ -52,7 +52,10 @@ public class HistoryTimelineBuilderTests
         t.Segments.Where(s => s.Kind == HistorySegmentKinds.Trip).ToList();
 
     private static List<HistoryTimelineSegmentDto> Standstills(HistoryTimelineDto t) =>
-        t.Segments.Where(s => s.Kind != HistorySegmentKinds.Trip).ToList();
+        t.Segments.Where(HistoryTimelineBuilder.IsStandstill).ToList();
+
+    private static List<HistoryTimelineSegmentDto> NoData(HistoryTimelineDto t) =>
+        t.Segments.Where(s => s.Kind == HistorySegmentKinds.NoData).ToList();
 
     /// <summary>The three views of one calculation agree. Asserted in every scenario below.</summary>
     private static void AssertAddsUp(HistoryTimelineDto t)
@@ -64,7 +67,10 @@ public class HistoryTimelineBuilderTests
         t.Totals.DistanceKm.Should().Be(trips.Sum(s => s.DistanceKm ?? 0m), "trips add up to the strip's distance");
         t.Totals.DrivingMinutes.Should().Be(t.Days.Sum(d => d.DrivingMinutes), "days add up to the strip's driving time");
         t.Totals.DrivingMinutes.Should().Be(trips.Sum(s => s.DurationMinutes), "trips add up to the strip's driving time");
-        (t.Totals.DrivingMinutes + t.Totals.StoppedMinutes).Should().Be(t.Totals.WindowMinutes, "driving + stopped is the period");
+        (t.Totals.DrivingMinutes + t.Totals.StoppedMinutes + t.Totals.NoDataMinutes)
+            .Should().Be(t.Totals.WindowMinutes, "driving + stopped + no data is the period");
+        t.Totals.NoDataMinutes.Should().Be(t.Days.Sum(d => d.NoDataMinutes), "days add up to the strip's no-data time");
+        t.Totals.NoDataMinutes.Should().Be(NoData(t).Sum(s => s.DurationMinutes), "no-data periods add up to the strip");
         t.Totals.TripCount.Should().Be(trips.Count);
         t.Totals.StopCount.Should().Be(standstills.Count, "Stops counts every standstill in the list");
         t.Totals.ParkingCount.Should().Be(standstills.Count(s => s.Kind == HistorySegmentKinds.Parking));
@@ -78,6 +84,7 @@ public class HistoryTimelineBuilderTests
             day.TripCount.Should().Be(dayTrips.Count);
             day.StopCount.Should().Be(standstills.Count(s => s.Date == day.Date));
             day.ParkingCount.Should().Be(standstills.Count(s => s.Date == day.Date && s.Kind == HistorySegmentKinds.Parking));
+            day.NoDataMinutes.Should().Be(NoData(t).Where(s => s.Date == day.Date).Sum(s => s.DurationMinutes));
         }
 
         t.Segments.Select(s => s.Date).Should().BeSubsetOf(t.Days.Select(d => d.Date));
@@ -209,21 +216,23 @@ public class HistoryTimelineBuilderTests
     [Fact]
     public void SilentParking_ThenAFixNearby_IsOneStandstill()
     {
-        // The tracker sleeps for 13 hours and wakes 100 m from where it stopped.
+        // The vehicle stops and is switched off; the tracker sleeps for 13 hours and wakes 100 m away.
         var first = Drive(T0, 10, 31.50);
         var at = first[^1].Latitude;
-        var wake = T0.AddMinutes(10).AddHours(13);
-        var fixes = first.Concat(Drive(wake, 10, at + 0.0009)).ToList();
+        var parked = T0.AddMinutes(11);
+        var wake = parked.AddHours(13);
+        var fixes = first.Append(P(parked, at, 0m)).Concat(Drive(wake, 10, at + 0.0009)).ToList();
 
         var t = HistoryTimelineBuilder.Build(fixes, T0, wake.AddMinutes(10), Karachi);
 
         AssertAddsUp(t);
         t.Segments.Select(s => s.Kind).Should().Equal(
             HistorySegmentKinds.Trip, HistorySegmentKinds.Parking, HistorySegmentKinds.Trip);
-        t.Segments[1].StartTime.Should().Be(T0.AddMinutes(10));
+        t.Segments[1].StartTime.Should().Be(parked);
         t.Segments[1].EndTime.Should().Be(wake);
         t.Segments[1].DurationMinutes.Should().Be(13 * 60);
-        t.Totals.DrivingMinutes.Should().Be(20, "the silence is not driving");
+        t.Totals.NoDataMinutes.Should().Be(0, "a vehicle switched off and still may let its tracker sleep");
+        t.Totals.DrivingMinutes.Should().Be(21, "the silence is not driving (10 + the minute slowing down + 10)");
         t.Totals.NoSignalMinutes.Should().Be(0);
     }
 
@@ -257,9 +266,10 @@ public class HistoryTimelineBuilderTests
     }
 
     [Fact]
-    public void SilenceEnteredWhileDriving_ArrivesFirst_ThenStandsAtTheFarEnd()
+    public void SilenceEnteredWhileDriving_ArrivesFirst_ThenNoDataUntilSeenStanding()
     {
-        // Last fix at 54 km/h, then nothing for eight hours, then standing 6 km further on.
+        // Last fix at 54 km/h, then nothing for eight hours, then standing 6 km further on. The drive
+        // there is estimated; the hours after it were never seen, so they are no data, not parking.
         var first = Drive(T0, 5, 31.50);
         var last = first[^1];
         var farLat = last.Latitude + 0.054;
@@ -270,15 +280,19 @@ public class HistoryTimelineBuilderTests
         var t = HistoryTimelineBuilder.Build(fixes, T0, T0.AddMinutes(495), Karachi);
 
         AssertAddsUp(t);
-        t.Segments.Select(s => s.Kind).Should().Equal(HistorySegmentKinds.Trip, HistorySegmentKinds.Parking);
+        t.Segments.Select(s => s.Kind).Should().Equal(
+            HistorySegmentKinds.Trip, HistorySegmentKinds.NoData, HistorySegmentKinds.Stop);
         var trip = t.Segments[0];
-        var parking = t.Segments[1];
+        var gap = t.Segments[1];
+        var stop = t.Segments[2];
         trip.NoSignal.Should().ContainSingle();
         trip.EndTime.Should().BeCloseTo(T0.AddMinutes(5 + 6.67), TimeSpan.FromSeconds(30));
         trip.EndLatitude.Should().Be(farLat);
-        parking.StartTime.Should().Be(trip.EndTime);
-        parking.StartLatitude.Should().Be(farLat, "it stands where it is next seen standing");
-        parking.EndTime.Should().Be(T0.AddMinutes(495));
+        gap.StartTime.Should().Be(trip.EndTime);
+        gap.EndTime.Should().Be(T0.AddMinutes(485));
+        stop.StartTime.Should().Be(T0.AddMinutes(485), "it stands from when it is seen standing");
+        stop.StartLatitude.Should().Be(farLat);
+        stop.EndTime.Should().Be(T0.AddMinutes(495));
     }
 
     [Fact]
@@ -767,5 +781,113 @@ public class HistoryTimelineBuilderTests
         stops[^1].StartTime.Should().Be(stoppedAt);
         stops[^1].EndTime.Should().Be(end, "a stop still under way runs to the window end");
         stops[^1].DurationMinutes.Should().Be(52);
+    }
+    // ---- no data: the tracker went silent with the vehicle running ----------------------------
+
+    [Fact]
+    public void SilenceEnteredDriving_ThenSeenNearby_IsNoData_NotParking()
+    {
+        // A real case (18 Dec 2026): last seen at 52 km/h, next fix four hours later in the same
+        // place. Nobody knows what the vehicle did; it must not read "Parked 4h".
+        var first = Drive(T0, 10, 31.50);
+        var at = first[^1].Latitude;
+        var back = T0.AddMinutes(10).AddHours(4);
+        var fixes = first.Concat(Drive(back, 10, at + 0.0009)).ToList();
+
+        var t = HistoryTimelineBuilder.Build(fixes, T0, back.AddMinutes(10), Karachi);
+
+        AssertAddsUp(t);
+        t.Segments.Select(s => s.Kind).Should().Equal(
+            HistorySegmentKinds.Trip, HistorySegmentKinds.NoData, HistorySegmentKinds.Trip);
+        var gap = t.Segments[1];
+        gap.StartTime.Should().Be(T0.AddMinutes(10));
+        gap.EndTime.Should().Be(back);
+        gap.DurationMinutes.Should().Be(4 * 60);
+        gap.DistanceKm.Should().BeNull("no distance is invented for a period without data");
+        gap.Ongoing.Should().BeFalse();
+        t.Totals.NoDataMinutes.Should().Be(4 * 60);
+        t.Totals.DrivingMinutes.Should().Be(20, "the silence is not driving");
+        t.Totals.StopCount.Should().Be(0, "missing data is not a stop");
+        t.Totals.ParkingCount.Should().Be(0);
+        HistoryTimelineBuilder.ToStops(t).Should().BeEmpty("the replay's stop list leaves missing data out");
+    }
+
+    [Fact]
+    public void SilenceEnteredStandingWithIgnitionOn_IsNoData()
+    {
+        // Idling with the engine on, then nothing for an hour.
+        var fixes = new List<TripReplayPositionDto>
+        {
+            P(T0, 31.50, 0m) with { Ignition = true },
+            P(T0.AddMinutes(60), 31.50, 0m) with { Ignition = true }
+        };
+
+        var t = HistoryTimelineBuilder.Build(fixes, T0, T0.AddMinutes(60), Karachi);
+
+        AssertAddsUp(t);
+        t.Segments.Select(s => s.Kind).Should().Equal(HistorySegmentKinds.NoData);
+    }
+
+    [Fact]
+    public void SwitchedOffForTheNight_WokenWithIgnitionOn_IsStillParking()
+    {
+        // Ignition off at 22:00, tracker asleep, next fix 07:00 with the engine just started.
+        var off = T0.AddHours(22);
+        var fixes = new List<TripReplayPositionDto>
+        {
+            P(off, 31.50, 0m),
+            P(off.AddHours(9), 31.50, 0m) with { Ignition = true }
+        };
+
+        var t = HistoryTimelineBuilder.Build(fixes, off, off.AddHours(9), Karachi);
+
+        AssertAddsUp(t);
+        t.Segments.Select(s => s.Kind).Should().Equal(HistorySegmentKinds.Parking);
+        t.Totals.NoDataMinutes.Should().Be(0);
+    }
+
+    [Fact]
+    public void ShortSilenceWhileDriving_StaysInsideTheTrip()
+    {
+        // Twenty minutes without a fix is within the gap limit: not no data.
+        var first = Drive(T0, 10, 31.50);
+        var at = first[^1].Latitude;
+        var fixes = first.Concat(Drive(T0.AddMinutes(30), 10, at + 0.0009)).ToList();
+
+        var t = HistoryTimelineBuilder.Build(fixes, T0, T0.AddMinutes(40), Karachi);
+
+        AssertAddsUp(t);
+        NoData(t).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DrivingIntoTheEndOfTheWindow_AndSilentSince_IsNoDataToTheEnd()
+    {
+        var fixes = Drive(T0, 10, 31.50);
+        var end = T0.AddMinutes(10).AddHours(2);
+
+        var t = HistoryTimelineBuilder.Build(fixes, T0, end, Karachi, nowUtc: end);
+
+        AssertAddsUp(t);
+        t.Segments.Select(s => s.Kind).Should().Equal(HistorySegmentKinds.Trip, HistorySegmentKinds.NoData);
+        t.Segments[^1].EndTime.Should().Be(end);
+        t.Segments[^1].Ongoing.Should().BeFalse("only a standstill is ongoing");
+    }
+
+    [Fact]
+    public void DisplacedSilenceEnteredDriving_KeepsTheEstimatedDrive_AndTheRestIsNoData()
+    {
+        // Driving, silent 40 minutes, seen 20 km further on at 54 km/h: about 22 minutes of the
+        // dashed estimate; the other 18 minutes were never seen, so they are no data, not a stop.
+        var first = Drive(T0, 10, 31.50);
+        var at = first[^1].Latitude;
+        var fixes = first.Concat(Drive(T0.AddMinutes(50), 5, at + 0.18)).ToList();
+
+        var t = HistoryTimelineBuilder.Build(fixes, T0, T0.AddMinutes(55), Karachi);
+
+        AssertAddsUp(t);
+        Standstills(t).Should().BeEmpty();
+        NoData(t).Should().ContainSingle().Which.StartTime.Should().Be(T0.AddMinutes(10));
+        t.Totals.NoSignalMinutes.Should().BeGreaterThan(0, "the drive across the silence is still estimated");
     }
 }

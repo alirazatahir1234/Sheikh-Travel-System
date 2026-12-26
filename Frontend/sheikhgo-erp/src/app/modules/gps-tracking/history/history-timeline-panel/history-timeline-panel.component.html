@@ -129,6 +129,25 @@
       </button>
 
       <button
+        *ngSwitchCase="'no_data'"
+        type="button"
+        class="tl-row tl-row--halt tl-row--nodata"
+        [class.tl-row--on]="segment(r).selected"
+        [attr.aria-pressed]="segment(r).selected"
+        [attr.aria-label]="segment(r).ariaLabel"
+        [attr.data-segment]="segment(r).id"
+        (click)="segmentSelect.emit(segment(r).id)">
+        <span class="tl-icon tl-icon--nodata" aria-hidden="true">?</span>
+        <span class="tl-row__main">
+          <span class="tl-row__title tl-row__title--halt">{{ segment(r).title }}</span>
+          <span class="tl-row__sub tl-row__sub--split" [attr.title]="segment(r).whereFull">
+            <span class="tl-row__where">{{ segment(r).where }}</span>
+            <span class="tl-row__when">· {{ segment(r).when }}</span>
+          </span>
+        </span>
+      </button>
+
+      <button
         *ngSwitchCase="'brief'"
         type="button"
         class="tl-row tl-row--brief"
