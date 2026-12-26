@@ -24,7 +24,17 @@ public sealed record PublishedPlanDto(
     bool OfferMonthly,
     bool OfferYearly,
     int InvoiceLeadDays,
-    IReadOnlyList<string> DefaultModuleCodes);
+    IReadOnlyList<string> DefaultModuleCodes)
+{
+    /// <summary>PerUnit (per vehicle) or Flat (one price per company).</summary>
+    public string PricingModel { get; init; } = SheikhTravelSystem.Application.Features.Subscriptions.SubscriptionPlanVersionSeed.PricingPerUnit;
+
+    /// <summary>The plan's price is a dummy one, not agreed yet.</summary>
+    public bool PriceIsPlaceholder { get; init; }
+
+    /// <summary>Modules sold next to this plan, with their own price.</summary>
+    public IReadOnlyList<SheikhTravelSystem.Application.Features.Subscriptions.AddOnPriceDto> AddOnPrices { get; init; } = [];
+}
 
 public class GetPublishedPlansQueryHandler(
     IPlatformScope platformScope,
@@ -55,7 +65,12 @@ public class GetPublishedPlansQueryHandler(
                 v.OfferMonthly,
                 v.OfferYearly,
                 v.InvoiceLeadDays,
-                v.Modules))
+                v.Modules)
+            {
+                PricingModel = v.PricingModel,
+                PriceIsPlaceholder = v.PriceIsPlaceholder,
+                AddOnPrices = v.AddOnPrices
+            })
             .ToList();
 
         return ApiResponse<IReadOnlyList<PublishedPlanDto>>.SuccessResponse(result);

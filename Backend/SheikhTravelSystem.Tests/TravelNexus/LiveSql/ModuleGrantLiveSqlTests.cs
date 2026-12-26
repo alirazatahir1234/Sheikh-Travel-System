@@ -10,7 +10,7 @@ namespace SheikhTravelSystem.Tests.TravelNexus.LiveSql;
 /// <summary>
 /// Grant-on-module-enable against a real database: a company provisioned without TravelNexus has no Travel permissions;
 /// enabling the module through the real handler grants <see cref="TravelPermissions.All"/> to TENANT_ADMIN and OWNER;
-/// disabling keeps them; enabling again and the backfill migration are idempotent.
+/// disabling takes them back; enabling again grants them again, and the backfill migration finds nothing left to do.
 /// </summary>
 [Collection(TravelNexusLiveSqlCollection.Name)]
 public class ModuleGrantLiveSqlTests(TravelNexusLiveDbFixture fx)
@@ -30,7 +30,7 @@ public class ModuleGrantLiveSqlTests(TravelNexusLiveDbFixture fx)
     }
 
     [TravelLiveSqlFact]
-    public async Task Enabling_TravelNexus_grants_admin_roles_once_and_disabling_keeps_them()
+    public async Task Enabling_TravelNexus_grants_admin_roles_once_and_disabling_takes_them_back()
     {
         var c = await fx.CreateTenantAsync("e2e-company-c", enableTravel: false);
         (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(0, "no module, no permissions");
@@ -42,10 +42,11 @@ public class ModuleGrantLiveSqlTests(TravelNexusLiveDbFixture fx)
         (await TravelGrantsAsync(c.TenantId, "OWNER")).Should().Be(TravelPermissions.All.Length);
 
         await session.Ok(new SetTenantModulesCommand(c.TenantId, []));
-        (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(TravelPermissions.All.Length, "disabling never revokes");
+        (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(0, "a company without the module holds none of its permissions");
+        (await TravelGrantsAsync(c.TenantId, "OWNER")).Should().Be(0);
 
         await session.Ok(new SetTenantModulesCommand(c.TenantId, [TravelNexusLiveDbFixture.TravelAgency], "TravelNexus pilot"));
-        (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(TravelPermissions.All.Length, "re-enabling is idempotent");
+        (await TravelGrantsAsync(c.TenantId, "TENANT_ADMIN")).Should().Be(TravelPermissions.All.Length, "enabling again grants them again, once");
 
         // The backfill migration finds nothing left to insert for this company and never duplicates a row.
         await TravelNexusModuleGrantBackfillMigration.ApplyAsync(fx.Factory, NullLogger.Instance);

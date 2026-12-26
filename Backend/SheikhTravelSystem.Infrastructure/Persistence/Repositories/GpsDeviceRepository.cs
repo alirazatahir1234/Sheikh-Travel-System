@@ -1429,7 +1429,7 @@ public sealed partial class GpsDeviceRepository(
              """,
             new { TenantId = tenantId },
             cancellationToken: cancellationToken));
-        return ApiResponse<List<TrackerDetailDto>>.SuccessResponse(rows.ToList());
+        return ApiResponse<List<TrackerDetailDto>>.SuccessResponse(rows.Select(MarkTimesUtc).ToList());
         }
 
     public async Task<ApiResponse<TrackerDetailDto>> GetTrackerByIdAsync(GetTrackerByIdQuery request, CancellationToken cancellationToken = default)
@@ -1443,8 +1443,23 @@ public sealed partial class GpsDeviceRepository(
 
         return row is null
             ? ApiResponse<TrackerDetailDto>.FailResponse("Tracker not found.")
-            : ApiResponse<TrackerDetailDto>.SuccessResponse(row);
+            : ApiResponse<TrackerDetailDto>.SuccessResponse(MarkTimesUtc(row));
         }
+
+    /// <summary>
+    /// The tracker list and detail feed the Devices page. Their timestamps are stored as UTC, but Dapper
+    /// reads them back as Unspecified, so the JSON carried no "Z" and the browser took them for local
+    /// time: in Pakistan a tracker seen a minute ago showed "Seen: 5h ago". Calendar dates the user
+    /// types (warranty, purchase) are not moments in time and stay as they are.
+    /// </summary>
+    internal static TrackerDetailDto MarkTimesUtc(TrackerDetailDto t) => t with
+    {
+        LastSeenAt = GpsUtcDateTime.AsUtc(t.LastSeenAt),
+        LastSyncAt = GpsUtcDateTime.AsUtc(t.LastSyncAt),
+        InstallationDate = GpsUtcDateTime.AsUtc(t.InstallationDate),
+        TrackerSubscriptionStartUtc = GpsUtcDateTime.AsUtc(t.TrackerSubscriptionStartUtc),
+        TrackerSubscriptionEndUtc = GpsUtcDateTime.AsUtc(t.TrackerSubscriptionEndUtc)
+    };
 
     public async Task<ApiResponse<TrackerDetailDto>> AssignTrackerAnnualPlanAsync(
         AssignTrackerAnnualPlanCommand request,

@@ -60,6 +60,15 @@ describe('subscriptionAccessGuard', () => {
     expect(run(staff, route('CARGO_CLEARANCE'), '/cargo-clearance')).toBeTrue();
   });
 
+  it('opens the locked-module page instead of GPS and fleet screens for a company that bought only TravelNexus', () => {
+    const travel = entitlements({ modules: ['DASHBOARD', 'ACCESS', 'TRAVEL_AGENCY'] });
+
+    expect(run(travel, route('GPS'), '/gps-tracking/live'))
+      .toBe('/account/module-locked?module=GPS&from=%2Fgps-tracking%2Flive');
+    expect(run(travel, route('FLEET'), '/vehicles')).toBe('/account/module-locked?module=FLEET&from=%2Fvehicles');
+    expect(run(travel, route('TRAVEL_AGENCY'), '/travel/dashboard')).toBeTrue();
+  });
+
   it('never holds platform staff back by the company status, nor on a page that names no module', () => {
     const suspended = entitlements({ isPlatformStaff: true, status: 'Suspended', accessLevel: 'BillingOnly', modules: ['BILLING'] });
 

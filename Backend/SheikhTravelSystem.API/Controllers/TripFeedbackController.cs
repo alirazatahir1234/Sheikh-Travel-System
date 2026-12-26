@@ -8,6 +8,7 @@ using SheikhTravelSystem.Application.Features.TripFeedback;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [Route("api/trip-feedback")]
 public class TripFeedbackAdminController : BaseApiController
 {

@@ -84,8 +84,22 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         public int OpenInvoiceCount { get; set; }
         public int VehiclesInUse { get; set; }
         public int ActiveLicences { get; set; }
+        public bool NextPeriodInvoiced { get; set; }
         public byte[] RowVersion { get; set; } = [];
     }
+
+    private sealed class AddOnRow
+    {
+        public int TenantId { get; set; }
+        public string ModuleCode { get; set; } = string.Empty;
+        public decimal PriceMonthly { get; set; }
+        public decimal? PriceYearly { get; set; }
+        public DateTime StartsOn { get; set; }
+        public DateTime? EndsOn { get; set; }
+    }
+
+    private static SubscriptionAddOn ToAddOn(AddOnRow r) => new(
+        r.ModuleCode, r.PriceMonthly, r.PriceYearly is > 0m ? r.PriceYearly : null, Date(r.StartsOn), Date(r.EndsOn));
 
     private sealed class RuleOverrideRow
     {
@@ -128,6 +142,10 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             COALESCE(inv.OpenInvoiceCount, 0) AS OpenInvoiceCount,
             (SELECT COUNT(*) FROM Vehicles x WHERE x.TenantId = s.TenantId AND x.IsDeleted = 0) AS VehiclesInUse,
             (SELECT COUNT(*) FROM DeviceLicences l WHERE l.TenantId = s.TenantId AND l.Status = N'Active') AS ActiveLicences,
+            CAST(CASE WHEN EXISTS (
+                SELECT 1 FROM TenantInvoices n
+                WHERE n.TenantId = s.TenantId AND n.Kind = N'Invoice' AND n.Status <> N'Void'
+                  AND n.Source = N'Renewal' AND n.PeriodStart = DATEADD(day, 1, s.CurrentPeriodEnd)) THEN 1 ELSE 0 END AS BIT) AS NextPeriodInvoiced,
             s.RowVersion
         FROM TenantSubscriptions s {0}
         INNER JOIN Tenants t ON t.Id = s.TenantId
@@ -146,7 +164,8 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         {1}
         """;
 
-    private static SubscriptionState ToState(StateRow row, IEnumerable<RuleOverrideRow> ruleOverrides, DateTimeOffset utcNow)
+    private static SubscriptionState ToState(
+        StateRow row, IEnumerable<RuleOverrideRow> ruleOverrides, IEnumerable<AddOnRow> addOns, DateTimeOffset utcNow)
     {
         var timeZoneId = SubscriptionClock.Normalize(row.TimeZoneId);
         var today = SubscriptionClock.Today(utcNow, timeZoneId);
@@ -192,7 +211,9 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             rules, Date(row.OldestUnpaidDueOn), row.Outstanding, row.OpenInvoiceCount,
             Math.Max(row.VehiclesInUse, row.ActiveLicences), row.RowVersion)
         {
-            UnitPriceYearly = row.UnitPriceYearly is > 0m ? row.UnitPriceYearly : null
+            UnitPriceYearly = row.UnitPriceYearly is > 0m ? row.UnitPriceYearly : null,
+            AddOns = addOns.OrderBy(a => a.ModuleCode, StringComparer.OrdinalIgnoreCase).Select(ToAddOn).ToList(),
+            NextPeriodInvoiced = row.NextPeriodInvoiced
         };
     }
 
@@ -209,7 +230,12 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             FROM SubscriptionOverrides
             WHERE TenantId = @TenantId AND Kind = N'Rule' AND Status = N'Active'
             """, new { TenantId = tenantId }, transaction: tx, cancellationToken: ct));
-        return ToState(row, ruleOverrides, utcNow);
+        var addOns = await connection.QueryAsync<AddOnRow>(new CommandDefinition("""
+            SELECT TenantId, ModuleCode, PriceMonthly, PriceYearly, StartsOn, EndsOn
+            FROM TenantSubscriptionAddOns
+            WHERE TenantId = @TenantId AND Status = N'Active'
+            """, new { TenantId = tenantId }, transaction: tx, cancellationToken: ct));
+        return ToState(row, ruleOverrides, addOns, utcNow);
     }
 
     public async Task<SubscriptionState?> GetStateAsync(int tenantId, CancellationToken ct = default)
@@ -229,9 +255,15 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             FROM SubscriptionOverrides
             WHERE Kind = N'Rule' AND Status = N'Active'
             """, cancellationToken: ct))).ToLookup(o => o.TenantId);
+        // Platform scope: the paid modules of every company, for the same list.
+        var addOns = (await connection.QueryAsync<AddOnRow>(new CommandDefinition("""
+            SELECT TenantId, ModuleCode, PriceMonthly, PriceYearly, StartsOn, EndsOn
+            FROM TenantSubscriptionAddOns
+            WHERE Status = N'Active'
+            """, cancellationToken: ct))).ToLookup(o => o.TenantId);
 
         var utcNow = DateTimeOffset.UtcNow;
-        return rows.Select(r => ToState(r, overrides[r.TenantId], utcNow)).ToList();
+        return rows.Select(r => ToState(r, overrides[r.TenantId], addOns[r.TenantId], utcNow)).ToList();
     }
 
     public async Task<SubscriptionState> EnsureAsync(int tenantId, DateTimeOffset utcNow, CancellationToken ct = default)
@@ -269,9 +301,14 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
         var state = await LoadStateAsync(connection, null, tenantId, false, utcNow, ct);
         if (state is null) return null;
 
-        var modules = (await connection.QueryAsync<PlanModuleRecord>(new CommandDefinition("""
-            SELECT ModuleCode, IsAddOn FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @PlanVersionId
-            """, new { state.PlanVersionId }, cancellationToken: ct))).ToList();
+        var modules = (await connection.QueryAsync<VersionModuleRow>(new CommandDefinition("""
+            SELECT ModuleCode, IsAddOn, PriceMonthly, PriceYearly, PriceIsPlaceholder
+            FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @PlanVersionId
+            """, new { state.PlanVersionId }, cancellationToken: ct)))
+            .Select(m => new PlanModuleRecord(m.ModuleCode, m.IsAddOn)
+            {
+                PriceMonthly = m.PriceMonthly, PriceYearly = m.PriceYearly, PriceIsPlaceholder = m.PriceIsPlaceholder
+            }).ToList();
         var limits = (await connection.QueryAsync<PlanLimitRecord>(new CommandDefinition("""
             SELECT LimitKey, LimitValue, IsHard, Note FROM SubscriptionPlanVersionLimits WHERE PlanVersionId = @PlanVersionId
             """, new { state.PlanVersionId }, cancellationToken: ct))).ToList();
@@ -382,6 +419,8 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
             if (fieldsChanged)
             {
                 await UpdateSubscriptionAsync(connection, tx, state, mutation.Next, utcNow, ct);
+                if (!ReferenceEquals(mutation.Next.AddOns, state.AddOns))
+                    await WriteAddOnsAsync(connection, tx, tenantId, state, mutation.Next, actor, utcNow, ct);
                 changed = true;
             }
 
@@ -477,6 +516,53 @@ public sealed partial class SubscriptionRepository(IDbConnectionFactory dbFactor
 
         return new SubscriptionMutationResult(current, previous, changed, invoiceNumbers);
     }
+
+    /// <summary>Makes the stored paid modules equal to <paramref name="next"/>. A module that is gone is closed, never deleted.</summary>
+    private static async Task WriteAddOnsAsync(
+        IDbConnection connection, IDbTransaction tx, int tenantId, SubscriptionState before, SubscriptionState next,
+        SubscriptionActor actor, DateTimeOffset utcNow, CancellationToken ct)
+    {
+        foreach (var gone in before.AddOns.Where(b => next.AddOns.All(n => !SameCode(n.ModuleCode, b.ModuleCode))))
+        {
+            await connection.ExecuteAsync(new CommandDefinition("""
+                UPDATE TenantSubscriptionAddOns
+                SET Status = N'Ended', EndsOn = COALESCE(EndsOn, @Today), EndedByUserId = @UserId, UpdatedAtUtc = @Now
+                WHERE TenantId = @TenantId AND ModuleCode = @ModuleCode AND Status = N'Active';
+                """, new { TenantId = tenantId, gone.ModuleCode, Today = Db(before.Today(utcNow)), actor.UserId, Now = utcNow.UtcDateTime },
+                transaction: tx, cancellationToken: ct));
+        }
+
+        foreach (var addOn in next.AddOns)
+            await UpsertAddOnAsync(connection, tx, tenantId, addOn, next.CurrencyCode, actor, utcNow, ct);
+    }
+
+    private static bool SameCode(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static Task UpsertAddOnAsync(
+        IDbConnection connection, IDbTransaction tx, int tenantId, SubscriptionAddOn addOn, string currencyCode,
+        SubscriptionActor actor, DateTimeOffset utcNow, CancellationToken ct)
+        => connection.ExecuteAsync(new CommandDefinition("""
+            UPDATE TenantSubscriptionAddOns
+            SET PriceMonthly = @PriceMonthly, PriceYearly = @PriceYearly, CurrencyCode = @CurrencyCode, EndsOn = @EndsOn, UpdatedAtUtc = @Now
+            WHERE TenantId = @TenantId AND ModuleCode = @ModuleCode AND Status = N'Active';
+
+            IF @@ROWCOUNT = 0
+            INSERT INTO TenantSubscriptionAddOns (
+                TenantId, ModuleCode, PriceMonthly, PriceYearly, CurrencyCode, StartsOn, EndsOn, Status, AddedByUserId, AddedByName)
+            VALUES (@TenantId, @ModuleCode, @PriceMonthly, @PriceYearly, @CurrencyCode, @StartsOn, @EndsOn, N'Active', @UserId, @UserName);
+            """, new
+        {
+            TenantId = tenantId,
+            ModuleCode = addOn.ModuleCode.ToUpperInvariant(),
+            addOn.PriceMonthly,
+            addOn.PriceYearly,
+            CurrencyCode = currencyCode,
+            StartsOn = Db(addOn.StartsOn),
+            EndsOn = Db(addOn.EndsOn),
+            actor.UserId,
+            UserName = Truncate(actor.Name, 200),
+            Now = utcNow.UtcDateTime
+        }, transaction: tx, cancellationToken: ct));
 
     /// <summary>The rule that moved the status, in the words of the activity log.</summary>
     private static string RuleReason(SubscriptionStatus from, SubscriptionStatus to, SubscriptionState current, string? commandReason)

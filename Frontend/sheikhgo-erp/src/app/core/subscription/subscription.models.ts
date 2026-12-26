@@ -3,6 +3,7 @@
  * name (Backend/…/Features/Subscriptions/Rules/SubscriptionStatus.cs and SubscriptionDtos.cs).
  * Change one side, change the other.
  */
+import type { AddOnPrice } from '../models/platform.model';
 
 export type SubscriptionStatus =
   | 'Pending' | 'Trial' | 'Active' | 'PastDue' | 'Restricted'
@@ -309,6 +310,31 @@ export interface EntitlementsPage {
   limits: UsageLimit[];
   overrides: SubscriptionOverride[];
   rowVersion: string;
+  /** Modules the company pays for next to its plan. */
+  paidModules?: PaidModule[];
+  /** Modules its plan has a price for, that it does not have. */
+  paidModuleOffers?: PaidModuleOffer[];
+}
+
+/** A module paid for next to the plan. `periodAmount` is for one billing cycle. */
+export interface PaidModule {
+  moduleCode: string;
+  name: string;
+  periodAmount: number;
+  billingCycle: SubscriptionBillingCycle;
+  currencyCode: string;
+  startsOn: string;
+  /** The last day, once it has been ended. */
+  endsOn?: string | null;
+}
+
+export interface PaidModuleOffer {
+  moduleCode: string;
+  name: string;
+  periodAmount: number;
+  billingCycle: SubscriptionBillingCycle;
+  currencyCode: string;
+  priceIsPlaceholder: boolean;
 }
 
 // ── S6 ────────────────────────────────────────────────────────────────────────────────────
@@ -422,6 +448,7 @@ export interface SubscriptionActionBody {
   units?: number;
   immediately?: boolean;
   autoRenew?: boolean;
+  moduleCode?: string;
 }
 
 // ── S2 / S3 ───────────────────────────────────────────────────────────────────────────────
@@ -463,6 +490,10 @@ export interface PlanVersion {
   changeNotes?: string | null;
   modules: string[];
   addOnModules: string[];
+  /** Prices of the add-on modules, per company. An add-on without one is not sold; staff can only grant it. */
+  addOnPrices?: AddOnPrice[];
+  /** The plan's price is a dummy one, not agreed yet. */
+  priceIsPlaceholder?: boolean;
   limits: PlanLimit[];
   tenantCount: number;
   publishedAtUtc?: string | null;
@@ -476,7 +507,7 @@ export type PlanVersionDraft = Pick<PlanVersion,
   | 'offerMonthly' | 'offerQuarterly' | 'offerYearly' | 'minUnits' | 'setupFee' | 'trialDays'
   | 'invoiceLeadDays' | 'paymentTermsDays' | 'graceDays' | 'restrictDays' | 'suspendedIngestDays'
   | 'retentionDays' | 'reminderDays' | 'planGroup' | 'allowSelfUpgrade' | 'allowSelfDowngrade'
-  | 'changeNotes' | 'modules' | 'addOnModules' | 'limits'>;
+  | 'changeNotes' | 'modules' | 'addOnModules' | 'addOnPrices' | 'priceIsPlaceholder' | 'limits'>;
 
 export interface PlanCard {
   planCode: string;

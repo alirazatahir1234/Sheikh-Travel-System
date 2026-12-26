@@ -4675,4 +4675,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smsAlertsCouldNotSave => 'Could not save. Try again.';
+
+  @override
+  String get setNewPasswordToSignIn =>
+      'Set a new password to finish signing in';
+
+  @override
+  String get passwordChangeRequired => 'Password change required';
+
+  @override
+  String get newPasswordMustBeDifferent =>
+      'New password must be different from the current password';
+
+  @override
+  String get noGpsTitle => 'Your company does not have GPS tracking';
+
+  @override
+  String noGpsBody(String products) {
+    return 'This app works with GPS & Fleet. Your company has $products: open it in a web browser.';
+  }
+
+  @override
+  String get noGpsStill =>
+      'Still no GPS tracking. To add it, ask your administrator.';
 }

@@ -9,6 +9,8 @@ public static class HistorySegmentKinds
     public const string Trip = "trip";
     public const string Stop = "stop";
     public const string Parking = "parking";
+    /// <summary>The tracker sent nothing while the vehicle was running: not a standstill, no distance.</summary>
+    public const string NoData = "no_data";
 }
 
 /// <summary>
@@ -30,11 +32,11 @@ public record HistoryTimelineTotalsDto(
     decimal DistanceKm,
     /// <summary>Sum of the trips' durations.</summary>
     int DrivingMinutes,
-    /// <summary>WindowMinutes − DrivingMinutes.</summary>
+    /// <summary>WindowMinutes − DrivingMinutes − NoDataMinutes.</summary>
     int StoppedMinutes,
     int WindowMinutes,
     int TripCount,
-    /// <summary>Every standstill listed in the timeline: stops and parking together.</summary>
+    /// <summary>Every standstill listed in the timeline: stops and parking together (no-data periods are not standstills).</summary>
     int StopCount,
     /// <summary>The standstills of <see cref="HistoryTimelineDto.ParkingMinutes"/> or longer.</summary>
     int ParkingCount,
@@ -42,7 +44,12 @@ public record HistoryTimelineTotalsDto(
     /// <summary>DistanceKm ÷ driving time, never above MaxSpeedKmh.</summary>
     decimal AvgSpeedKmh,
     /// <summary>Driving minutes that are an estimate because no fix arrived (part of DrivingMinutes).</summary>
-    int NoSignalMinutes);
+    int NoSignalMinutes,
+    /// <summary>
+    /// Sum of the no-data periods: the tracker went silent with the vehicle running. Neither driving
+    /// nor stopped; DrivingMinutes + StoppedMinutes + NoDataMinutes = WindowMinutes.
+    /// </summary>
+    int NoDataMinutes = 0);
 
 public record HistoryTimelineDayDto(
     /// <summary>Local calendar day in the vehicle's timezone, yyyy-MM-dd.</summary>
@@ -55,7 +62,9 @@ public record HistoryTimelineDayDto(
     int DrivingMinutes,
     int TripCount,
     int StopCount,
-    int ParkingCount);
+    int ParkingCount,
+    /// <summary>Minutes of the no-data periods listed under this day.</summary>
+    int NoDataMinutes = 0);
 
 public record HistoryTimelineSegmentDto(
     string Id,

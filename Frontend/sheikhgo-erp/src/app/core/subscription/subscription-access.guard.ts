@@ -46,7 +46,7 @@ export const subscriptionAccessGuard: CanActivateChildFn = (
 };
 
 /** The module the deepest route in the tree asks for, if any. */
-function moduleOf(route: ActivatedRouteSnapshot): string | null {
+export function moduleOf(route: ActivatedRouteSnapshot): string | null {
   let current: ActivatedRouteSnapshot | null = route;
   let found: string | null = null;
   while (current) {

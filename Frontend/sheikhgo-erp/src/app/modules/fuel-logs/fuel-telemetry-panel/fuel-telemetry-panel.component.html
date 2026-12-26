@@ -40,7 +40,7 @@
       <small>obdOdometer</small>
     </div>
     <p class="note" *ngIf="telemetry.integrationNote">{{ telemetry.integrationNote }}</p>
-    <p class="note muted" *ngIf="telemetry.lastUpdate">Last device update: {{ telemetry.lastUpdate | date:'medium' }}</p>
+    <p class="note muted" *ngIf="telemetry.lastUpdate">Last device update: {{ telemetry.lastUpdate | tenantDate:'medium' }}</p>
   </div>
 
   <ng-template #stateTpl>

@@ -1394,5 +1394,8 @@
   "smsAlertsCouldNotSave": "محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
   "setNewPasswordToSignIn": "سائن ان مکمل کرنے کے لیے نیا پاس ورڈ سیٹ کریں",
   "passwordChangeRequired": "پاس ورڈ تبدیل کرنا ضروری ہے",
-  "newPasswordMustBeDifferent": "نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے"
+  "newPasswordMustBeDifferent": "نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے",
+  "noGpsTitle": "آپ کی کمپنی کے پاس GPS ٹریکنگ نہیں ہے",
+  "noGpsBody": "یہ ایپ GPS اور گاڑیوں کے لیے ہے۔ آپ کی کمپنی کے پاس {products} ہے: اسے ویب براؤزر میں کھولیں۔",
+  "noGpsStill": "ابھی بھی GPS ٹریکنگ نہیں ہے۔ شامل کرنے کے لیے اپنے ایڈمن سے کہیں۔"
 }

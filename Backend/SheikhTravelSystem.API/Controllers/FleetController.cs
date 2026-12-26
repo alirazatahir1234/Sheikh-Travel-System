@@ -7,6 +7,7 @@ using SheikhTravelSystem.Application.Features.Fleet;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.FleetModuleCode)]
 [RequirePermission(FleetPermissions.VehicleView)]
 /// <summary>
 /// Read endpoints powering the Fleet hub (dashboard, compliance, inspections, assignments).

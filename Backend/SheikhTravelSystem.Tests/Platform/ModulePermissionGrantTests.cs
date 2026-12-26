@@ -12,8 +12,9 @@ using SheikhTravelSystem.Tests.Subscriptions;
 namespace SheikhTravelSystem.Tests.Platform;
 
 /// <summary>
-/// Phase 8 grant-on-module-enable hook: the administrator roles of a company receive an opt-in module's
-/// permissions exactly when that module is switched on, never when it was already on, never on disable.
+/// Grant-on-enable / revoke-on-disable: the administrator roles of a company receive an opt-in module's
+/// permissions exactly when that module is switched on, and every role of the company loses them when it is
+/// switched off.
 /// </summary>
 public class ModulePermissionGrantTests
 {
@@ -23,6 +24,7 @@ public class ModulePermissionGrantTests
     private readonly Mock<IPlatformScope> _scope = new();
     private readonly Mock<ITenantModuleService> _modules = new();
     private readonly Mock<ITenantRoleSeedService> _roles = new();
+    private readonly Mock<IAuditService> _audit = new();
 
     public ModulePermissionGrantTests()
     {
@@ -78,6 +80,22 @@ public class ModulePermissionGrantTests
             .Should().BeEquivalentTo(TravelPermissions.All.Concat(RentalPermissions.All));
     }
 
+    [Fact]
+    public void Newly_disabled_is_the_reverse_difference_and_revokes_only_codes_no_enabled_module_still_grants()
+    {
+        var before = new[] { "FLEET", TenantModuleCatalog.CargoClearanceModuleCode, TenantModuleCatalog.RentalModuleCode };
+        var after = new[] { "FLEET", TenantModuleCatalog.RentalModuleCode };
+
+        ModulePermissionGrants.NewlyDisabled(before, after).Should().BeEquivalentTo([TenantModuleCatalog.CargoClearanceModuleCode]);
+        ModulePermissionGrants.NewlyDisabled(after, before).Should().BeEmpty("enabling never revokes");
+        ModulePermissionGrants.NewlyDisabled(["FLEET", "GPS"], ["GPS"]).Should().BeEmpty("modules without a grant are ignored");
+
+        ModulePermissionGrants.CodesToRevoke([TenantModuleCatalog.CargoClearanceModuleCode], after)
+            .Should().BeEquivalentTo(CargoClearancePermissions.All);
+        ModulePermissionGrants.CodesToRevoke([TenantModuleCatalog.CargoClearanceModuleCode], [TenantModuleCatalog.CargoClearanceModuleCode])
+            .Should().BeEmpty("a code still granted by an enabled module is kept");
+    }
+
     // ── SubscriptionModuleSync ──────────────────────────────────────────────
     // A company's modules are its plan plus overrides. The module rows are written from that in
     // one place, and that place is where the grant-on-enable rule now runs.
@@ -86,7 +104,7 @@ public class ModulePermissionGrantTests
 
     private readonly Mock<ISubscriptionRepository> _subscriptions = new();
 
-    private SubscriptionModuleSync Sync() => new(_subscriptions.Object, _platform.Object, _modules.Object, _roles.Object);
+    private SubscriptionModuleSync Sync() => new(_subscriptions.Object, _platform.Object, _modules.Object, _roles.Object, _audit.Object);
 
     private void Licensed(params OverrideRecord[] overrides)
     {
@@ -133,17 +151,43 @@ public class ModulePermissionGrantTests
     }
 
     [Fact]
-    public async Task Disabling_TravelNexus_keeps_the_permissions_and_grants_nothing()
+    public async Task Disabling_TravelNexus_revokes_its_permissions_from_the_company_and_grants_nothing()
     {
         Licensed(); // the override that added it has ended
         _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Rows([.. PlanModules, TenantModuleCatalog.TravelAgencyModuleCode]));
+        _roles.Setup(r => r.RevokePermissionsAsync(Tenant, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(4);
 
         await Sync().SyncAsync(Tenant);
 
         _platform.Verify(p => p.ReplaceTenantModulesAsync(Tenant,
             It.Is<IReadOnlyList<string>>(l => !l.Contains(TenantModuleCatalog.TravelAgencyModuleCode)), It.IsAny<CancellationToken>()), Times.Once);
         _roles.Verify(r => r.GrantModulePermissionsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _roles.Verify(r => r.RevokePermissionsAsync(Tenant,
+            It.Is<IReadOnlyCollection<string>>(c => c.Count == TravelPermissions.All.Length && c.All(TravelPermissions.All.Contains)),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _audit.Verify(a => a.LogAsync("ModulePermissionsRevoked", "Tenant", Tenant, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Enabling_a_module_revokes_nothing()
+    {
+        Licensed(Override(OverrideRecord.KindAddModule, TenantModuleCatalog.CargoClearanceModuleCode));
+        _platform.Setup(p => p.GetTenantModuleCodesOrderedAsync(Tenant, It.IsAny<CancellationToken>())).ReturnsAsync(Rows(PlanModules));
+
+        await Sync().SyncAsync(Tenant);
+
+        _roles.Verify(r => r.GrantModulePermissionsAsync(Tenant,
+            It.Is<IReadOnlyCollection<string>>(m => m.Contains(TenantModuleCatalog.CargoClearanceModuleCode)), It.IsAny<CancellationToken>()), Times.Once);
+        _roles.Verify(r => r.RevokePermissionsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public void Cargo_is_in_no_subscription_plan_by_default()
+    {
+        foreach (var plan in SubscriptionPlanCatalog.All)
+            plan.DefaultModuleCodes.Should().NotContain(TenantModuleCatalog.CargoClearanceModuleCode, $"{plan.SubscriptionCode} must not include Cargo");
     }
 
     [Fact]

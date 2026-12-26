@@ -16,6 +16,9 @@ import { TenantDatePipe } from '../../../shared/pipes/tenant-date.pipe';
 
 type ModuleState = 'Included' | 'AddOn' | 'None';
 
+/** What an add-on module costs next to this plan, as typed; an empty price per month = not for sale. */
+interface AddOnPriceForm { monthly: number | null; yearly: number | null; dummy: boolean; }
+
 interface CycleRow { key: 'Monthly' | 'Quarterly' | 'Yearly'; label: string; months: number; }
 
 /**
@@ -49,6 +52,11 @@ const SECTIONS = [
   { id: 'lifecycle', label: 'Lifecycle rules' },
   { id: 'versions', label: 'Versions' }
 ];
+
+/** An amount was typed: 0 is a price (free next to this plan), an empty box is not. */
+function isPrice(value: number | null | undefined): boolean {
+  return value !== null && value !== undefined && (value as unknown) !== '' && Number(value) >= 0;
+}
 
 /** S3 — one long form for a plan version. A published version is read-only; changes go into a draft. */
 @Component({
@@ -99,6 +107,7 @@ export class PlanEditorPage implements OnInit {
   form!: PlanVersionDraft;
   limits: PlanLimit[] = [];
   moduleState: Record<string, ModuleState> = {};
+  addOnPrice: Record<string, AddOnPriceForm> = {};
   newReminder: number | null = null;
 
   applyMode: PublishApplyMode = 'NextRenewal';
@@ -164,6 +173,7 @@ export class PlanEditorPage implements OnInit {
       changeNotes: v.changeNotes ?? '',
       modules: [...v.modules],
       addOnModules: [...v.addOnModules],
+      priceIsPlaceholder: v.priceIsPlaceholder ?? false,
       limits: []
     };
     this.limits = LIMIT_ROWS.map(row => {
@@ -171,7 +181,12 @@ export class PlanEditorPage implements OnInit {
       return { key: row.key, label: row.label, value: saved?.value ?? null, isHard: saved?.isHard ?? row.isHard, note: saved?.note ?? row.note };
     });
     this.moduleState = {};
+    this.addOnPrice = {};
     for (const option of editor.moduleOptions) {
+      const price = v.addOnPrices?.find(p => p.moduleCode === option.code);
+      this.addOnPrice[option.code] = {
+        monthly: price?.priceMonthly ?? null, yearly: price?.priceYearly ?? null, dummy: price?.priceIsPlaceholder ?? false
+      };
       this.moduleState[option.code] = v.modules.includes(option.code) ? 'Included' : v.addOnModules.includes(option.code) ? 'AddOn' : 'None';
     }
     this.editor.set(editor);
@@ -186,6 +201,16 @@ export class PlanEditorPage implements OnInit {
 
   scrollTo(id: string): void {
     document.getElementById(`sgs-plan-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** The modules set to "Add-on", whose price per company is asked for. */
+  get addOnOptions(): PlanModuleOption[] {
+    return (this.editor()?.moduleOptions ?? []).filter(o => this.moduleState[o.code] === 'AddOn');
+  }
+
+  /** The plan licenses GPS: its vehicles and devices are the units of the subscription. */
+  get includesGps(): boolean {
+    return this.moduleState['GPS'] === 'Included';
   }
 
   // ── Pricing ─────────────────────────────────────────────────────────────────────────────
@@ -269,6 +294,15 @@ export class PlanEditorPage implements OnInit {
       changeNotes: this.form.changeNotes?.trim() || null,
       modules,
       addOnModules: addOns,
+      addOnPrices: addOns.filter(code => isPrice(this.addOnPrice[code]?.monthly)).map(code => {
+        const price = this.addOnPrice[code];
+        return {
+          moduleCode: code,
+          priceMonthly: Number(price.monthly),
+          priceYearly: Number(price.yearly) > 0 ? Number(price.yearly) : null,
+          priceIsPlaceholder: price.dummy
+        };
+      }),
       limits: this.limits.map(l => ({
         key: l.key, label: l.label,
         value: l.value === null || l.value === undefined || (l.value as unknown) === '' ? null : Number(l.value),

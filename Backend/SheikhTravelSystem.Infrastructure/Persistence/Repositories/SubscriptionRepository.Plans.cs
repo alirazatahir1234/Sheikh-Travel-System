@@ -42,6 +42,7 @@ public sealed partial class SubscriptionRepository
         public bool AllowSelfUpgrade { get; set; }
         public bool AllowSelfDowngrade { get; set; }
         public string? ChangeNotes { get; set; }
+        public bool PriceIsPlaceholder { get; set; }
         public int TenantCount { get; set; }
         public DateTime? PublishedAtUtc { get; set; }
         public DateTime? UpdatedAtUtc { get; set; }
@@ -56,7 +57,7 @@ public sealed partial class SubscriptionRepository
             v.QuarterlyDiscountPct, v.YearlyDiscountPct, v.OfferMonthly, v.OfferQuarterly, v.OfferYearly,
             v.MinUnits, v.SetupFee, v.TrialDays, v.InvoiceLeadDays, v.PaymentTermsDays, v.GraceDays, v.RestrictDays,
             v.SuspendedIngestDays, v.RetentionDays, v.ReminderDays, v.PlanGroup, v.AllowSelfUpgrade, v.AllowSelfDowngrade,
-            v.ChangeNotes,
+            v.ChangeNotes, v.PriceIsPlaceholder,
             (SELECT COUNT(*) FROM TenantSubscriptions s WHERE s.PlanVersionId = v.Id AND s.Status <> N'Terminated') AS TenantCount,
             v.PublishedAtUtc, COALESCE(v.UpdatedAtUtc, v.CreatedAtUtc) AS UpdatedAtUtc,
             u.FullName AS UpdatedByName
@@ -80,7 +81,25 @@ public sealed partial class SubscriptionRepository
     {
         var row = await connection.QuerySingleOrDefaultAsync<PlanVersionRow>(new CommandDefinition(
             PlanVersionSelect + " WHERE v.Id = @Id", new { Id = planVersionId }, transaction: tx, cancellationToken: ct));
-        return row is null ? null : ToInfo(row);
+        return row is null ? null : await WithModulesAsync(connection, tx, ToInfo(row), ct);
+    }
+
+    private const string VersionModulesSql = """
+        SELECT PlanVersionId, ModuleCode, IsAddOn, PriceMonthly, PriceYearly, PriceIsPlaceholder
+        FROM SubscriptionPlanVersionModules WHERE PlanVersionId IN @Ids
+        """;
+
+    private static async Task<PlanVersionInfo> WithModulesAsync(
+        IDbConnection connection, IDbTransaction? tx, PlanVersionInfo info, CancellationToken ct)
+    {
+        var modules = (await connection.QueryAsync<VersionModuleRow>(new CommandDefinition(
+            VersionModulesSql, new { Ids = new[] { info.Id } }, transaction: tx, cancellationToken: ct))).ToList();
+        return info with
+        {
+            Modules = modules.Where(m => !m.IsAddOn).Select(m => m.ModuleCode).ToList(),
+            AddOnPrices = modules.Where(m => m.IsAddOn && m.PriceMonthly is > 0)
+                .Select(m => new AddOnPrice(m.ModuleCode, m.PriceMonthly!.Value, m.PriceYearly is > 0 ? m.PriceYearly : null)).ToList()
+        };
     }
 
     internal static async Task<PlanVersionInfo?> LoadPublishedVersionAsync(
@@ -93,7 +112,7 @@ public sealed partial class SubscriptionRepository
                  ORDER BY v.Version DESC
                 """,
             new { PlanCode = planCode, CurrencyCode = currencyCode }, transaction: tx, cancellationToken: ct));
-        return row is null ? null : ToInfo(row);
+        return row is null ? null : await WithModulesAsync(connection, tx, ToInfo(row), ct);
     }
 
     public async Task<PlanVersionInfo?> GetPlanVersionAsync(int planVersionId, CancellationToken ct = default)
@@ -114,6 +133,9 @@ public sealed partial class SubscriptionRepository
         public int PlanVersionId { get; set; }
         public string ModuleCode { get; set; } = string.Empty;
         public bool IsAddOn { get; set; }
+        public decimal? PriceMonthly { get; set; }
+        public decimal? PriceYearly { get; set; }
+        public bool PriceIsPlaceholder { get; set; }
     }
 
     private sealed class VersionLimitRow
@@ -134,7 +156,7 @@ public sealed partial class SubscriptionRepository
 
         var ids = rows.Select(r => r.Id).ToArray();
         var modules = (await connection.QueryAsync<VersionModuleRow>(new CommandDefinition(
-            "SELECT PlanVersionId, ModuleCode, IsAddOn FROM SubscriptionPlanVersionModules WHERE PlanVersionId IN @Ids",
+            VersionModulesSql,
             new { Ids = ids }, cancellationToken: ct))).ToLookup(m => m.PlanVersionId);
         var limits = (await connection.QueryAsync<VersionLimitRow>(new CommandDefinition(
             "SELECT PlanVersionId, LimitKey, LimitValue, IsHard, Note FROM SubscriptionPlanVersionLimits WHERE PlanVersionId IN @Ids",
@@ -153,7 +175,14 @@ public sealed partial class SubscriptionRepository
                     ? new PlanLimitDto(key, SubscriptionLabels.Limit(key), l.LimitValue, l.IsHard, l.Note)
                     : new PlanLimitDto(key, SubscriptionLabels.Limit(key), null, false, null))
                 .ToList(),
-            r.TenantCount, r.PublishedAtUtc, r.UpdatedAtUtc, r.UpdatedByName) { PriceYearly = r.PriceYearly }).ToList();
+            r.TenantCount, r.PublishedAtUtc, r.UpdatedAtUtc, r.UpdatedByName)
+        {
+            PriceYearly = r.PriceYearly,
+            PriceIsPlaceholder = r.PriceIsPlaceholder,
+            AddOnPrices = modules[r.Id].Where(m => m.IsAddOn && m.PriceMonthly is not null)
+                .OrderBy(m => SubscriptionLabels.ModuleSortOrder(m.ModuleCode))
+                .Select(m => new AddOnPriceDto(m.ModuleCode, m.PriceMonthly!.Value, m.PriceYearly, m.PriceIsPlaceholder)).ToList()
+        }).ToList();
     }
 
     public async Task<IReadOnlyList<PlanVersionDto>> GetPlanVersionsAsync(CancellationToken ct = default)
@@ -236,16 +265,16 @@ public sealed partial class SubscriptionRepository
                 PlanCode, Version, Status, PricingModel, CurrencyCode, UnitPriceMonthly, PriceYearly, QuarterlyDiscountPct, YearlyDiscountPct,
                 OfferMonthly, OfferQuarterly, OfferYearly, MinUnits, SetupFee, TrialDays, InvoiceLeadDays, PaymentTermsDays,
                 GraceDays, RestrictDays, SuspendedIngestDays, RetentionDays, ReminderDays, PlanGroup, AllowSelfUpgrade,
-                AllowSelfDowngrade, CreatedByUserId)
+                AllowSelfDowngrade, PriceIsPlaceholder, CreatedByUserId)
             SELECT PlanCode, @Version, N'Draft', PricingModel, CurrencyCode, UnitPriceMonthly, PriceYearly, QuarterlyDiscountPct, YearlyDiscountPct,
                    OfferMonthly, OfferQuarterly, OfferYearly, MinUnits, SetupFee, TrialDays, InvoiceLeadDays, PaymentTermsDays,
                    GraceDays, RestrictDays, SuspendedIngestDays, RetentionDays, ReminderDays, PlanGroup, AllowSelfUpgrade,
-                   AllowSelfDowngrade, @UserId
+                   AllowSelfDowngrade, PriceIsPlaceholder, @UserId
             FROM SubscriptionPlanVersions WHERE Id = @SourceId;
             DECLARE @NewId INT = CAST(SCOPE_IDENTITY() AS INT);
 
-            INSERT INTO SubscriptionPlanVersionModules (PlanVersionId, ModuleCode, IsAddOn)
-            SELECT @NewId, ModuleCode, IsAddOn FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @SourceId;
+            INSERT INTO SubscriptionPlanVersionModules (PlanVersionId, ModuleCode, IsAddOn, PriceMonthly, PriceYearly, PriceIsPlaceholder)
+            SELECT @NewId, ModuleCode, IsAddOn, PriceMonthly, PriceYearly, PriceIsPlaceholder FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @SourceId;
 
             INSERT INTO SubscriptionPlanVersionLimits (PlanVersionId, LimitKey, LimitValue, IsHard, Note)
             SELECT @NewId, LimitKey, LimitValue, IsHard, Note FROM SubscriptionPlanVersionLimits WHERE PlanVersionId = @SourceId;
@@ -299,6 +328,7 @@ public sealed partial class SubscriptionRepository
                 AllowSelfUpgrade = @AllowSelfUpgrade,
                 AllowSelfDowngrade = @AllowSelfDowngrade,
                 ChangeNotes = @ChangeNotes,
+                PriceIsPlaceholder = COALESCE(@PriceIsPlaceholder, PriceIsPlaceholder),
                 UpdatedAtUtc = SYSUTCDATETIME()
             WHERE Id = @Id AND Status = N'Draft';
             """, new
@@ -326,12 +356,23 @@ public sealed partial class SubscriptionRepository
             draft.PlanGroup,
             draft.AllowSelfUpgrade,
             draft.AllowSelfDowngrade,
-            ChangeNotes = Truncate(draft.ChangeNotes, 1000)
+            ChangeNotes = Truncate(draft.ChangeNotes, 1000),
+            draft.PriceIsPlaceholder
         }, transaction: tx, cancellationToken: ct));
 
         // A published version is immutable: nothing matches when the version is not a draft.
         if (rows == 0)
             throw new SubscriptionRuleException("Only a draft version can be edited. Create a new draft from the published one.");
+
+        // A client that does not send add-on prices must not wipe the ones already set.
+        var prices = (draft.AddOnPrices
+                      ?? (await connection.QueryAsync<VersionModuleRow>(new CommandDefinition(
+                              VersionModulesSql, new { Ids = new[] { planVersionId } }, transaction: tx, cancellationToken: ct)))
+                          .Where(m => m.IsAddOn && m.PriceMonthly is not null)
+                          .Select(m => new AddOnPriceDto(m.ModuleCode, m.PriceMonthly!.Value, m.PriceYearly, m.PriceIsPlaceholder))
+                          .ToList())
+            .GroupBy(p => p.ModuleCode.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
 
         await connection.ExecuteAsync(new CommandDefinition("""
             DELETE FROM SubscriptionPlanVersionModules WHERE PlanVersionId = @Id;
@@ -340,13 +381,26 @@ public sealed partial class SubscriptionRepository
 
         var included = draft.Modules.Select(m => m.Trim().ToUpperInvariant()).Distinct().ToList();
         var addOns = draft.AddOnModules.Select(m => m.Trim().ToUpperInvariant()).Distinct().Except(included).ToList();
-        var moduleRows = included.Select(code => new { PlanVersionId = planVersionId, ModuleCode = code, IsAddOn = false })
-            .Concat(addOns.Select(code => new { PlanVersionId = planVersionId, ModuleCode = code, IsAddOn = true }))
+        var moduleRows = included.Select(code => new VersionModuleRow { PlanVersionId = planVersionId, ModuleCode = code })
+            .Concat(addOns.Select(code =>
+            {
+                prices.TryGetValue(code, out var price);
+                return new VersionModuleRow
+                {
+                    PlanVersionId = planVersionId, ModuleCode = code, IsAddOn = true,
+                    PriceMonthly = price?.PriceMonthly is > 0 ? price.PriceMonthly : null,
+                    PriceYearly = price?.PriceYearly is > 0 ? price.PriceYearly : null,
+                    PriceIsPlaceholder = price is { PriceIsPlaceholder: true, PriceMonthly: > 0 }
+                };
+            }))
             .ToList();
         if (moduleRows.Count > 0)
         {
             await connection.ExecuteAsync(new CommandDefinition(
-                "INSERT INTO SubscriptionPlanVersionModules (PlanVersionId, ModuleCode, IsAddOn) VALUES (@PlanVersionId, @ModuleCode, @IsAddOn)",
+                """
+                INSERT INTO SubscriptionPlanVersionModules (PlanVersionId, ModuleCode, IsAddOn, PriceMonthly, PriceYearly, PriceIsPlaceholder)
+                VALUES (@PlanVersionId, @ModuleCode, @IsAddOn, @PriceMonthly, @PriceYearly, @PriceIsPlaceholder)
+                """,
                 moduleRows, transaction: tx, cancellationToken: ct));
         }
 

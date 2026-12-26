@@ -11,11 +11,16 @@ import { PlanQuote, formatMoney, formatReportingMoney } from '../../../core/subs
 import { apiErrorMessage } from '../../../core/utils/api-error.util';
 import {
   ALERTS_MODULE_CODE,
+  ALWAYS_ON_MODULE_CODES,
+  AddOnPrice,
   BRANCH_CURRENCIES,
+  COMPANY_PRODUCTS,
   COMPANY_INTERNAL_NOTES_MAX,
   COMPANY_LEGAL_NAME_MAX,
   COMPANY_TRADE_LICENSE_MAX,
   BillingCycle,
+  CompanyProduct,
+  CompanyProductCode,
   DEFAULT_BILLING_CYCLE,
   DEFAULT_COUNTRY,
   DEFAULT_CURRENCY,
@@ -33,7 +38,8 @@ import {
   isValidCompanyPhone,
   subscriptionPeriodEnd,
   tenantPlanMeta,
-  toIsoDate
+  toIsoDate,
+  withProductRules
 } from '../../../core/models/platform.model';
 import { blockNonOrgNameKey, orgNameListValidator, orgNameValidator } from './org-name.validator';
 import { parseOptionalPositiveInt } from '../../../core/utils/integer-input.util';
@@ -50,6 +56,16 @@ type AdminAccess = 'invitation' | 'password';
  * held up for it, because creating the company checks the slug again.
  */
 type SlugState = 'idle' | 'checking' | 'available' | 'taken' | 'unknown';
+
+/** The company's whole price: the plan plus the products bought next to it. */
+interface CompanyQuote extends PlanQuote {
+  /** The plan alone; `monthly` and `yearly` are the totals. */
+  planMonthly: number;
+  planYearly: number;
+  addOns: { code: string; name: string; monthly: number; yearly: number }[];
+  /** The plan's price, or that of a product next to it, is a dummy one. */
+  priceIsPlaceholder: boolean;
+}
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 const SLUG_CHECK_DELAY_MS = 400;
@@ -110,6 +126,8 @@ export class TenantProvisionComponent implements OnInit {
   alertTypesOpen = false;
   hideAdminPassword = true;
   slugState: SlugState = 'idle';
+  /** B6: live-link billing email to admin email while this is on. Off by default. */
+  billingEmailSameAsAdmin = false;
   readonly internalNotesMax = COMPANY_INTERNAL_NOTES_MAX;
   /** The last slug the API reported as in use; the slug field is invalid while it still holds it. */
   private takenSlug: string | null = null;
@@ -126,6 +144,7 @@ export class TenantProvisionComponent implements OnInit {
   readonly storageModels = STORAGE_MODELS;
   readonly gpsProviders = GPS_PROVIDERS;
   readonly moduleIcons = MODULE_ICONS;
+  readonly products = COMPANY_PRODUCTS;
   readonly tenantPlanMeta = tenantPlanMeta;
   readonly tenantTypeOptions: UiSelectOption[] = TENANT_TYPES.map(value => ({ value, label: value }));
   readonly industryTypeOptions: UiSelectOption[] = INDUSTRY_TYPES.map(value => ({ value, label: value }));
@@ -181,15 +200,18 @@ export class TenantProvisionComponent implements OnInit {
         internalNotes: ['', Validators.maxLength(COMPANY_INTERNAL_NOTES_MAX)]
       }),
       plan: this.fb.group({
+        // What the company is buying: at least one of GPS & Fleet, TravelNexus and Cargo.
+        products: new FormControl<CompanyProductCode[]>(['GPS'], Validators.required),
         planName: ['', Validators.required],
         billingCycle: [DEFAULT_BILLING_CYCLE, Validators.required],
-        subscriptionStartDate: [toIsoDate(new Date()), Validators.required],
+        // Empty by default so the admin explicitly picks a billing start date.
+        subscriptionStartDate: [null as string | null, Validators.required],
         moduleCodes: new FormControl<string[]>([...DEFAULT_TENANT_MODULE_CODES], Validators.required),
         maxUsers: [null as number | null, [Validators.min(0)]],
         maxVehicles: [null as number | null, [Validators.min(0)]],
         maxDrivers: [null as number | null, [Validators.min(0)]],
         maxBranches: [null as number | null, [Validators.min(0)]],
-        // Licensed devices: each one is a billed vehicle (the plan's minimum applies).
+        // Licensed devices: each one is a billed vehicle (the plan's minimum applies). Off without GPS.
         maxGpsDevices: [1 as number | null, [Validators.required, Validators.min(1)]]
       }),
       admin: this.fb.group({
@@ -226,7 +248,8 @@ export class TenantProvisionComponent implements OnInit {
       }),
       organization: this.fb.group({
         headOfficeName: ['Head Office', orgNameValidator()],
-        defaultBranchName: ['Main Operations Center', orgNameValidator()],
+        // B4: Default Branch is derived from Head Office in buildPayload() when this is empty.
+        defaultBranchName: ['', orgNameValidator()],
         defaultDepartments: ['Operations,Finance,Fleet,HR', orgNameListValidator()],
         generateOrganizationStructure: [true]
       }),
@@ -282,6 +305,15 @@ export class TenantProvisionComponent implements OnInit {
     countryCtrl?.valueChanges
       .pipe(startWith(countryCtrl.value), distinctUntilChanged(), skip(1))
       .subscribe(country => this.applyCountryDefaults(country));
+
+    // B6: when the "Same as admin email" checkbox is on, admin email changes flow into billing email.
+    this.adminGroup.get('adminEmail')?.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(email => {
+        if (this.billingEmailSameAsAdmin) {
+          this.billingGroup.get('billingEmail')?.setValue(email ?? '', { emitEvent: false });
+        }
+      });
   }
 
   ngOnInit(): void {
@@ -338,16 +370,73 @@ export class TenantProvisionComponent implements OnInit {
     }
     this.publishedPlans = plans;
     this.plansLoadFailed = false;
-    // Auto-select the first plan when nothing is selected yet, or the previous selection is gone.
-    const current = this.planGroup.get('planName')?.value;
-    const matchesCurrent = plans.some(p => p.planCode === current);
-    if (!matchesCurrent) {
-      const first = plans[0].planCode;
-      this.planGroup.get('planName')?.setValue(first, { emitEvent: false });
-      this.applyPlan(first);
-    } else {
-      this.applyPlan(current);
-    }
+    this.keepOfferedPlan();
+  }
+
+  /** Auto-selects the first plan that sells the chosen products when none is selected, or the selected one does not. */
+  private keepOfferedPlan(): void {
+    const control = this.planGroup.get('planName');
+    const offered = this.offeredPlans;
+    const current = offered.find(p => p.planCode === control?.value) ?? offered[0];
+    control?.setValue(current?.planCode ?? '', { emitEvent: false });
+    if (current) this.applyPlan(current.planCode);
+  }
+
+  get selectedProducts(): CompanyProductCode[] {
+    return (this.planGroup.get('products')?.value as CompanyProductCode[] | null) ?? [];
+  }
+
+  /** GPS & Fleet is bought: only then are there devices, vehicles, drivers and alerts to set up. */
+  get hasGps(): boolean {
+    return this.selectedProducts.includes('GPS');
+  }
+
+  isProductSelected(code: CompanyProductCode): boolean {
+    return this.selectedProducts.includes(code);
+  }
+
+  toggleProduct(code: CompanyProductCode): void {
+    const control = this.planGroup.get('products');
+    const next = this.products.map(p => p.code)
+      .filter(c => (c === code ? !this.isProductSelected(c) : this.isProductSelected(c)));
+    control?.setValue(next);
+    control?.markAsTouched();
+
+    const devices = this.planGroup.get('maxGpsDevices');
+    if (this.hasGps) devices?.enable({ emitEvent: false });
+    else devices?.disable({ emitEvent: false });
+
+    this.keepOfferedPlan();
+  }
+
+  /**
+   * The plans that sell exactly the chosen products: a plan never brings a product that was not chosen, and a
+   * chosen product the plan does not include must have its own price next to it.
+   */
+  get offeredPlans(): PublishedPlan[] {
+    const chosen = this.selectedProducts;
+    if (!chosen.length) return [];
+    return this.publishedPlans.filter(plan => {
+      const included = this.productsIn(plan);
+      return included.length > 0
+        && included.every(p => chosen.includes(p.code))
+        && chosen.every(code => included.some(p => p.code === code) || !!this.addOnPrice(plan, code));
+    });
+  }
+
+  private productsIn(plan: PublishedPlan): CompanyProduct[] {
+    const modules = plan.defaultModuleCodes.map(c => c.toUpperCase());
+    return this.products.filter(p => modules.includes(p.code));
+  }
+
+  private addOnPrice(plan: PublishedPlan, code: string): AddOnPrice | undefined {
+    return plan.addOnPrices?.find(a => a.moduleCode.toUpperCase() === code);
+  }
+
+  /** The chosen products the plan does not include; each is bought next to it. */
+  private addOnProducts(plan: PublishedPlan): CompanyProduct[] {
+    const included = this.productsIn(plan);
+    return this.products.filter(p => this.isProductSelected(p.code) && !included.includes(p));
   }
 
   get profileGroup(): FormGroup { return this.form.get('profile') as FormGroup; }
@@ -371,9 +460,15 @@ export class TenantProvisionComponent implements OnInit {
     return (this.planGroup.get('moduleCodes')?.value as string[] | null) ?? [];
   }
 
-  /** Every module except Fleet Alerts and its alert types, which are shown as one group. */
+  /**
+   * The modules picked one by one. Not in here: the foundation every company has, what the products above
+   * bring, and Fleet Alerts with its alert types, which are shown as one group.
+   */
   get generalModules(): TenantModuleDefinition[] {
-    return this.modules.filter(m => !isAlertTypeModule(m.code) && (m.code || '').toUpperCase() !== ALERTS_MODULE_CODE);
+    const chosenElsewhere: string[] = [
+      ...ALWAYS_ON_MODULE_CODES, 'FLEET', ALERTS_MODULE_CODE, ...this.products.map(p => p.code)
+    ];
+    return this.modules.filter(m => !isAlertTypeModule(m.code) && !chosenElsewhere.includes((m.code || '').toUpperCase()));
   }
 
   get alertTypeModules(): TenantModuleDefinition[] {
@@ -485,30 +580,58 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   /** What the company will be billed; null when no plan is selected or plans haven't loaded. */
-  get quote(): PlanQuote | null {
+  get quote(): CompanyQuote | null {
     const plan = this.selectedPlan;
     if (!plan) return null;
-    const licensed = this.licensedDevices;
-    const billedUnits = Math.max(1, plan.minUnits || 0, licensed);
+    // A flat plan costs the same whatever the number of vehicles.
+    const flat = plan.pricingModel === 'Flat';
+    const billedUnits = flat ? 1 : Math.max(1, plan.minUnits || 0, this.licensedDevices);
     const yearlyExact = (plan.priceYearly ?? 0) > 0;
     const factor = plan.currencyCode.trim().toUpperCase() === 'JPY' ? 1 : 100;
     const round = (a: number) => Math.round(a * factor) / factor;
+    // The API's rule (SubscriptionPricing.PeriodAmount): an exact yearly price as it is, else twelve months less the discount.
+    const year = (monthly: number, exact: number | null | undefined) =>
+      (exact ?? 0) > 0 ? (exact as number) : monthly * 12 * (1 - plan.yearlyDiscountPct / 100);
+    const planMonthly = round(plan.unitPriceMonthly * billedUnits);
+    const planYearly = round(year(plan.unitPriceMonthly, plan.priceYearly) * billedUnits);
+    const addOnPrices = this.addOnProducts(plan).map(product => ({ product, price: this.addOnPrice(plan, product.code) }));
+    const addOns = addOnPrices.map(({ product, price }) => ({
+      code: product.code,
+      name: product.name,
+      monthly: round(price?.priceMonthly ?? 0),
+      yearly: round(year(price?.priceMonthly ?? 0, price?.priceYearly))
+    }));
     return {
       currencyCode: plan.currencyCode,
       unitPriceMonthly: plan.unitPriceMonthly,
       minUnits: plan.minUnits || 0,
       billedUnits,
-      flat: false,
-      monthly: round(plan.unitPriceMonthly * billedUnits),
-      yearly: yearlyExact
-        ? round((plan.priceYearly as number) * billedUnits)
-        : round(plan.unitPriceMonthly * 12 * (1 - plan.yearlyDiscountPct / 100) * billedUnits),
+      flat,
+      planMonthly,
+      planYearly,
+      addOns,
+      priceIsPlaceholder: !!plan.priceIsPlaceholder || addOnPrices.some(a => a.price?.priceIsPlaceholder),
+      monthly: addOns.reduce((sum, a) => sum + a.monthly, planMonthly),
+      yearly: addOns.reduce((sum, a) => sum + a.yearly, planYearly),
       yearlyDiscountPct: yearlyExact ? 0 : plan.yearlyDiscountPct,
       yearlyExact,
       trialDays: plan.trialDays || 0,
       offerMonthly: plan.offerMonthly,
       offerYearly: plan.offerYearly
     };
+  }
+
+  /**
+   * The yearly list price before the plan's percentage discount is applied — so the Summary can
+   * show "list − discount = final" rather than only the net yearly amount. Null when no plan is
+   * loaded or the plan prices the year exactly (no percentage to show).
+   */
+  get summaryYearlyList(): number | null {
+    const q = this.quote;
+    if (!q || q.yearlyExact || q.yearlyDiscountPct <= 0) return null;
+    // Twelve months of the monthly total (plan + add-ons) rounded in the quote's currency.
+    const factor = q.currencyCode.trim().toUpperCase() === 'JPY' ? 1 : 100;
+    return Math.round(q.monthly * 12 * factor) / factor;
   }
 
   /** The cycles the chosen plan offers, Yearly first (SG-47); both when the plan could not be loaded. */
@@ -542,7 +665,12 @@ export class TenantProvisionComponent implements OnInit {
 
   get summaryUserQuota(): string | number {
     const value = this.planGroup.get('maxUsers')?.value;
-    return value === null || value === undefined ? 'Unlimited' : value;
+    return value === null || value === undefined ? this.blankLimitLabel : value;
+  }
+
+  /** What an empty limit means: the TravelNexus and Cargo plans bring their own users and branches. */
+  get blankLimitLabel(): string {
+    return this.hasGps ? 'Unlimited' : 'Plan limit';
   }
 
   private refreshBrandingOptions(): void {
@@ -602,6 +730,35 @@ export class TenantProvisionComponent implements OnInit {
     return options[0] ?? fallback;
   }
 
+  /**
+   * B9: GDPR hint under the compliance toggle. Country alone never forces the toggle off — a GCC
+   * fleet may still process an EU resident's data — but the hint tells the admin when it is the
+   * more-common expectation vs when it is usually not required.
+   */
+  private readonly euCountries = new Set<string>([
+    'Austria', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czech Republic', 'Denmark', 'Estonia',
+    'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Italy', 'Latvia', 'Lithuania',
+    'Luxembourg', 'Malta', 'Netherlands', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia',
+    'Spain', 'Sweden', 'United Kingdom'
+  ]);
+
+  get gdprHint(): string {
+    const country = (this.brandingGroup.get('country')?.value as string | null | undefined)?.trim();
+    if (country && this.euCountries.has(country)) {
+      return 'Required for this country.';
+    }
+    return 'Not usually required — enable if you process EU residents\u2019 data.';
+  }
+
+  /** B6: toggle the "Same as admin email" link. Turning it on snaps billing email to admin email. */
+  setBillingEmailSameAsAdmin(checked: boolean): void {
+    this.billingEmailSameAsAdmin = checked;
+    if (checked) {
+      const adminEmail = this.adminGroup.get('adminEmail')?.value ?? '';
+      this.billingGroup.get('billingEmail')?.setValue(adminEmail);
+    }
+  }
+
   generatePassword(): void {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
     // Bytes at or above the limit are thrown away so every character stays equally likely.
@@ -618,14 +775,21 @@ export class TenantProvisionComponent implements OnInit {
   }
 
   get checklistItems(): { label: string; done: boolean }[] {
+    // "Tenant profile defined" is driven by the two fields the admin actually types here —
+    // name and slug — so the item ticks as soon as those are valid, even if the slug
+    // availability check is still in flight. The submit still blocks on a taken slug.
+    const nameCtrl = this.profileGroup.get('name');
+    const slugCtrl = this.profileGroup.get('slug');
+    const nameOk = !!nameCtrl && !nameCtrl.errors;
+    const slugOk = !!slugCtrl && !slugCtrl.hasError('required') && !slugCtrl.hasError('pattern');
     return [
-      { label: 'Tenant profile defined', done: this.profileGroup.valid },
+      { label: 'Tenant profile defined', done: nameOk && slugOk },
       { label: 'Plan & modules selected', done: this.planGroup.valid && this.activeModuleCount > 0 },
       { label: 'Initial administrator setup', done: this.adminGroup.valid },
       { label: 'Contact & localization', done: this.brandingGroup.valid },
       { label: 'Security policies configured', done: this.securityGroup.valid },
       { label: 'Organization structure ready', done: this.organizationGroup.valid },
-      { label: 'Billing & GPS (optional)', done: this.billingGroup.valid }
+      { label: this.hasGps ? 'Billing & GPS (optional)' : 'Billing (optional)', done: this.billingGroup.valid }
     ];
   }
 
@@ -648,7 +812,7 @@ export class TenantProvisionComponent implements OnInit {
       maxDrivers: null,
       maxBranches: null,
       maxGpsDevices: currentDevices ?? Math.max(plan.minUnits, 1),
-      moduleCodes: [...plan.defaultModuleCodes]
+      moduleCodes: withProductRules([...plan.defaultModuleCodes, ...this.addOnProducts(plan).map(p => p.code)])
     }, { emitEvent: false });
     this.keepOfferedCycle();
     this.planGroup.markAsDirty();
@@ -658,18 +822,13 @@ export class TenantProvisionComponent implements OnInit {
     return this.moduleIcons[code] ?? 'extension';
   }
 
-  isCoreModule(code: string): boolean {
-    return (code || '').toUpperCase() === 'GPS';
-  }
-
   isModuleSelected(code: string): boolean {
-    if (this.isCoreModule(code)) return true;
     const selected = this.planGroup.get('moduleCodes')?.value as string[] | null;
     return selected?.includes(code) ?? false;
   }
 
   toggleModule(code: string): void {
-    if (this.isCoreModule(code) || this.isModuleLocked(code)) return;
+    if (this.isModuleLocked(code)) return;
     const ctrl = this.planGroup.get('moduleCodes');
     const current = [...(ctrl?.value as string[] ?? [])];
     let next = current.includes(code)
@@ -684,10 +843,7 @@ export class TenantProvisionComponent implements OnInit {
       next = next.filter(c => !isAlertTypeModule(c));
       if (!current.includes(code)) next = [...next, ...planAlertTypes];
     }
-    if (!next.some(c => c.toUpperCase() === 'GPS')) {
-      next.push('GPS');
-    }
-    ctrl?.setValue(next);
+    ctrl?.setValue(withProductRules(next));
     ctrl?.markAsTouched();
   }
 
@@ -796,10 +952,11 @@ export class TenantProvisionComponent implements OnInit {
       subscriptionStartDate: pl.subscriptionStartDate || undefined,
       // End date is computed by the server from the billing cycle; not sent.
       maxUsers: pl.maxUsers ?? undefined,
-      maxVehicles: pl.maxVehicles ?? undefined,
-      maxDrivers: pl.maxDrivers ?? undefined,
+      // Vehicles, drivers and devices belong to GPS & Fleet: nothing is sent about them without it.
+      maxVehicles: this.hasGps ? pl.maxVehicles ?? undefined : undefined,
+      maxDrivers: this.hasGps ? pl.maxDrivers ?? undefined : undefined,
       maxBranches: pl.maxBranches ?? undefined,
-      maxGpsDevices: pl.maxGpsDevices ?? undefined,
+      maxGpsDevices: this.hasGps ? pl.maxGpsDevices ?? undefined : undefined,
       moduleCodes: pl.moduleCodes ?? undefined,
       adminFullName: a.adminFullName!.trim(),
       adminEmail: a.adminEmail!.trim(),
@@ -819,14 +976,16 @@ export class TenantProvisionComponent implements OnInit {
       isAuditLoggingEnabled: true,
       isVatEnabled: s.isVatEnabled ?? false,
       generateOrganizationStructure: o.generateOrganizationStructure ?? true,
-      defaultBranchName: o.defaultBranchName?.trim() || undefined,
+      // B4: Default Branch is derived from Head Office when the admin didn't type one explicitly.
+      // The FormControl still exists for backfill of older forms, but the input is no longer rendered.
+      defaultBranchName: o.defaultBranchName?.trim() || o.headOfficeName?.trim() || undefined,
       headOfficeName: o.headOfficeName?.trim() || undefined,
       defaultDepartments: o.defaultDepartments?.trim() || undefined,
       billingContactName: bill.billingContactName?.trim() || undefined,
       billingEmail: bill.billingEmail?.trim() || undefined,
       billingAddress: bill.billingAddress?.trim() || undefined,
       companyTRN: bill.companyTRN?.trim() || undefined,
-      gpsProviderName: bill.gpsProviderName?.trim() || undefined
+      gpsProviderName: this.hasGps ? bill.gpsProviderName?.trim() || undefined : undefined
     };
   }
 }

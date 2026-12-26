@@ -20,6 +20,7 @@ using SheikhTravelSystem.Application.Features.Tracking.Queries;
 namespace SheikhTravelSystem.API.Controllers;
 
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(AnalyticsPermissions.GpsView)]
 /// <summary>
 /// GPS fleet tracking — live positions, history, trips, geofences, alerts, devices, commands, and
@@ -719,6 +720,7 @@ public sealed class PostHistoryReplayInsightsRequest
 /// Deprecated aliases — use /api/gps/* instead.
 /// </summary>
 [Authorize]
+[RequireProduct(TenantModuleCatalog.GpsModuleCode)]
 [RequirePermission(AnalyticsPermissions.GpsView)]
 [Route("api/tracking")]
 public class TrackingController : BaseApiController

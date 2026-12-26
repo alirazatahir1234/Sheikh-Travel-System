@@ -1,0 +1,195 @@
+<div class="history-page">
+  <a class="back-link" routerLink="/fuel-management"><mat-icon>arrow_back</mat-icon> Fuel dashboard</a>
+
+  @if (state === 'not-found') {
+    <mat-card>
+      <ui-empty-state icon="directions_car" title="Vehicle not found"
+        description="This vehicle is not in the selected company, or it was removed.">
+        <a mat-flat-button color="primary" routerLink="/fuel-management">Back to fuel dashboard</a>
+      </ui-empty-state>
+    </mat-card>
+  } @else {
+    <div class="page-header">
+      <div>
+        <h1>{{ title }}</h1>
+        @if (subtitle) { <p class="muted subtitle">{{ subtitle }}</p> }
+      </div>
+      <button mat-stroked-button type="button" (click)="refresh()" [disabled]="state === 'loading'">
+        <mat-icon>refresh</mat-icon> Refresh
+      </button>
+    </div>
+
+    <!-- Current level -->
+    <mat-card class="current-card">
+      @if (currentState === 'loading') {
+        <div class="skeleton-line title-line" aria-hidden="true"></div>
+        <div class="skeleton-line" aria-hidden="true"></div>
+      } @else if (!current) {
+        <span class="muted">The current level could not be loaded.</span>
+      } @else {
+        @if (current.currentFuelLiters != null) {
+          <div class="litres">
+            {{ current.currentFuelLiters | number:'1.0-1' }} L
+            @if (current.tankCapacityLiters > 0) { <small>of {{ current.tankCapacityLiters | number:'1.0-0' }} L</small> }
+          </div>
+        } @else {
+          <div class="litres no-level">No level yet</div>
+        }
+        <div class="level">
+          @if (current.fuelPercentage != null) {
+            <div class="fuel-bar-track">
+              <div class="fuel-bar" [style.width.%]="current.fuelPercentage" [ngClass]="barClass(current.fuelPercentage)"></div>
+            </div>
+            <span class="muted">{{ current.fuelPercentage | number:'1.0-0' }}% full</span>
+          } @else if (current.currentFuelLiters == null && current.tankCapacityLiters > 0) {
+            <span class="muted">{{ current.tankCapacityLiters | number:'1.0-0' }} L tank</span>
+          }
+          <span class="status-badge" [ngClass]="statusMeta.css">{{ statusMeta.label }}</span>
+        </div>
+        <dl class="facts">
+          <div>
+            <dd>{{ current.lastFuelUpdate ? (current.lastFuelUpdate | tenantDate:'d MMM y, h:mm a') : '—' }}</dd>
+            <dt>Last reading{{ lastReadingAge ? ' · ' + lastReadingAge : '' }}</dt>
+          </div>
+          <div>
+            <dd>{{ current.ignitionStatus == null ? '—' : current.ignitionStatus ? 'On' : 'Off' }}</dd>
+            <dt>Ignition</dt>
+          </div>
+        </dl>
+      }
+    </mat-card>
+
+    <!-- Dates -->
+    <div class="range-row" role="group" aria-label="Dates">
+      @for (p of presets; track p.id) {
+        <button type="button" class="range-chip" [class.active]="preset === p.id" [attr.aria-pressed]="preset === p.id"
+          (click)="selectPreset(p.id)">{{ p.label }}</button>
+      }
+      <button type="button" class="range-chip" [class.active]="preset === 'custom'" [attr.aria-pressed]="preset === 'custom'"
+        (click)="openCustom()">Choose dates</button>
+      @if (preset === 'custom') {
+        <form class="custom-dates" (ngSubmit)="applyCustom()">
+          <input type="date" name="from" aria-label="From date" [(ngModel)]="customFrom" [max]="today" />
+          <span>to</span>
+          <input type="date" name="to" aria-label="To date" [(ngModel)]="customTo" [max]="today" />
+          <button mat-flat-button color="primary" type="submit">Show</button>
+        </form>
+      }
+    </div>
+    @if (customError) { <p class="field-error" role="alert">{{ customError }}</p> }
+
+    @switch (state) {
+      @case ('loading') {
+        <mat-card aria-busy="true" aria-label="Loading fuel history">
+          <div class="skeleton-line title-line"></div>
+          <div class="skeleton-line chart-block"></div>
+        </mat-card>
+      }
+
+      @case ('error') {
+        <mat-card role="alert">
+          <ui-empty-state icon="cloud_off" title="Could not load the fuel history" [description]="errorText">
+            <button mat-flat-button color="primary" type="button" (click)="refresh()">Try again</button>
+          </ui-empty-state>
+        </mat-card>
+      }
+
+      @case ('ready') {
+        @if (dataSource.data.length === 0) {
+          <mat-card>
+            @if (current?.status === 'NoSensor') {
+              <ui-empty-state icon="local_gas_station" title="No fuel sensor on this vehicle"
+                [description]="canSetUpSensors ? 'Register a fuel sensor to see the fuel level here.' : 'Ask your company admin to register one.'">
+                @if (canSetUpSensors) { <a mat-flat-button color="primary" routerLink="/fuel-management/sensors">Open sensors</a> }
+              </ui-empty-state>
+            } @else {
+              <ui-empty-state icon="local_gas_station" title="No fuel readings in these dates"
+                description="The tracker sent no fuel level for this vehicle. Try other dates.">
+                @if (preset === 'today' || preset === '7d') {
+                  <button mat-flat-button color="primary" type="button" (click)="selectPreset('30d')">Show last 30 days</button>
+                }
+              </ui-empty-state>
+            }
+          </mat-card>
+        } @else {
+          @if (mayHaveOlder) {
+            <div class="note" role="status">
+              <span>
+                Showing the newest <strong>{{ dataSource.data.length | number }}</strong> readings,
+                from {{ shownFrom | tenantDate:'d MMM, h:mm a' }}. There may be older ones in these dates.
+                @if (olderError) { <strong class="older-error">{{ olderError }}</strong> }
+              </span>
+              <button mat-stroked-button type="button" (click)="loadOlder()" [disabled]="loadingOlder">
+                {{ loadingOlder ? 'Loading…' : 'Load older' }}
+              </button>
+            </div>
+          }
+
+          @if (notCalibrated) {
+            <div class="note" role="status">
+              <span>
+                The sensor sends values, but they are not turned into litres yet.
+                {{ canSetUpSensors
+                  ? 'Register the sensor again with its empty and full voltage.'
+                  : 'Ask your company admin to set the empty and full voltage.' }}
+              </span>
+              @if (canSetUpSensors) { <a mat-stroked-button routerLink="/fuel-management/sensors">Open sensors</a> }
+            </div>
+          }
+
+          @if (chart; as c) {
+            <mat-card>
+              <h2>Fuel level over time</h2>
+              <p class="muted caption">
+                Litres ·
+                @if (!oneDay) { {{ shownFrom | tenantDate:(oneYear ? 'd MMM' : 'd MMM y') }} – }
+                {{ range.to | tenantDate:'d MMM y' }} · {{ zoneLabel }}
+              </p>
+              <ui-chart type="line" height="300px" [data]="c.data" [options]="c.options" />
+              <p class="muted chart-key">
+                @if (c.lowFuelLitres != null) {
+                  <span><i class="dash" aria-hidden="true"></i> Low fuel, {{ c.lowFuelLitres | number:'1.0-1' }} L</span>
+                }
+                @if (c.hasGaps) { <span>A break in the line means no readings for more than 2 hours.</span> }
+              </p>
+            </mat-card>
+          }
+
+          <mat-card>
+            <h2>Readings</h2>
+            <p class="muted caption">Newest first</p>
+            <div class="table-wrap">
+              <table mat-table [dataSource]="dataSource" class="full-width">
+                <ng-container matColumnDef="time">
+                  <th mat-header-cell *matHeaderCellDef>Time</th>
+                  <td mat-cell *matCellDef="let r">{{ r.deviceTimestamp | tenantDate:(oneYear ? 'd MMM, h:mm a' : 'd MMM y, h:mm a') }}</td>
+                </ng-container>
+                <ng-container matColumnDef="litres">
+                  <th mat-header-cell *matHeaderCellDef class="num">Fuel level</th>
+                  <td mat-cell *matCellDef="let r" class="num">
+                    <strong>{{ r.calibratedLiters != null ? (r.calibratedLiters | number:'1.1-1') + ' L' : '—' }}</strong>
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="percent">
+                  <th mat-header-cell *matHeaderCellDef class="num">% of tank</th>
+                  <td mat-cell *matCellDef="let r" class="num">{{ r.fuelPercentage != null ? (r.fuelPercentage | number:'1.0-0') + '%' : '—' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="ignition">
+                  <th mat-header-cell *matHeaderCellDef>Ignition</th>
+                  <td mat-cell *matCellDef="let r">{{ r.ignitionStatus == null ? '—' : r.ignitionStatus ? 'On' : 'Off' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="raw">
+                  <th mat-header-cell *matHeaderCellDef class="num raw">Sensor value</th>
+                  <td mat-cell *matCellDef="let r" class="num raw muted">{{ r.rawValue | number:'1.2-2' }}</td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+              </table>
+            </div>
+            <mat-paginator [pageSize]="25" [pageSizeOptions]="[25, 50, 100]" aria-label="Pages of readings"></mat-paginator>
+          </mat-card>
+        }
+      }
+    }
+  }
+</div>

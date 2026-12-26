@@ -351,7 +351,8 @@ public static class SubscriptionViewBuilder
     }
 
     public static IReadOnlyList<UsageLimitDto> Usage(IReadOnlyDictionary<string, LimitUsage> limits, IEnumerable<string> keys)
-        => keys.Where(limits.ContainsKey).Select(key =>
+        // A limit of zero with nothing used belongs to a product the company does not have: not a row worth showing.
+        => keys.Where(key => limits.TryGetValue(key, out var limit) && limit is not { Limit: 0, Used: 0 }).Select(key =>
         {
             var l = limits[key];
             return new UsageLimitDto(
@@ -424,7 +425,10 @@ public static class SubscriptionViewBuilder
             var isLicensed = isBilling || licensed.Contains(code);
             var pending = over is { Status: OverrideRecord.StatusPending, Kind: OverrideRecord.KindAddModule };
 
+            var paid = s.AddOns.FirstOrDefault(a => string.Equals(a.ModuleCode, code, StringComparison.OrdinalIgnoreCase));
+
             var source = isBilling ? "Always"
+                : over is null && paid is not null ? "PaidAddOn"
                 : over is not null ? "Override"
                 : included.Contains(code) ? (TenantModuleCatalog.IsCore(code) ? "PlanCore" : "Plan")
                 : addOns.Contains(code) ? "AddOn"
@@ -437,12 +441,17 @@ public static class SubscriptionViewBuilder
             {
                 now = EntitlementResolver.BlockedReason(code, s.Status)
                       ?? (code == AlertModuleCatalog.AlertsModuleCode ? "Delivering"
-                          : s.Access == AccessLevel.ReadOnly && code is "FLEET" or "ACCESS" ? "ReadOnly"
+                          : s.Access == AccessLevel.ReadOnly
+                            && code is "FLEET" or "ACCESS" or TenantModuleCatalog.TravelAgencyModuleCode
+                                or TenantModuleCatalog.CargoClearanceModuleCode ? "ReadOnly"
                           : "Available");
             }
 
             string? note = over is null
-                ? null
+                ? paid is null
+                    ? null
+                    : $"{Money(s.AddOnAmount(paid), s.CurrencyCode)} / {CycleWord(s.Cycle)}" +
+                      $"{(paid.EndsOn is { } last ? $" · ends {Day(last)}" : string.Empty)}"
                 : $"{(over.Kind == OverrideRecord.KindAddModule ? "Override +" : "Override −")}" +
                   $"{(over.ExpiresOn is { } e ? $" · until {Day(e)}" : string.Empty)}" +
                   $"{(pending ? " · waiting for a second approver" : string.Empty)}";
@@ -473,6 +482,28 @@ public static class SubscriptionViewBuilder
         }
 
         return modules;
+    }
+
+    /// <summary>The modules a company pays for next to its plan.</summary>
+    public static IReadOnlyList<PaidModuleDto> PaidModules(SubscriptionState s) => s.AddOns
+        .OrderBy(a => SubscriptionLabels.ModuleSortOrder(a.ModuleCode))
+        .Select(a => new PaidModuleDto(
+            a.ModuleCode, SubscriptionLabels.Module(a.ModuleCode), s.AddOnAmount(a), s.Cycle, s.CurrencyCode, a.StartsOn, a.EndsOn))
+        .ToList();
+
+    /// <summary>The priced add-ons of the company's plan it does not have in any way yet.</summary>
+    public static IReadOnlyList<PaidModuleOfferDto> PaidModuleOffers(EntitlementData data, DateOnly today)
+    {
+        var s = data.State;
+        var licensed = EntitlementBuilder.LicensedModules(data, today);
+        return data.PlanModules
+            .Where(m => m.IsAddOn && m.PriceMonthly is > 0 && !licensed.Contains(m.ModuleCode))
+            .OrderBy(m => SubscriptionLabels.ModuleSortOrder(m.ModuleCode))
+            .Select(m => new PaidModuleOfferDto(
+                m.ModuleCode, SubscriptionLabels.Module(m.ModuleCode),
+                s.AddOnAmount(new SubscriptionAddOn(m.ModuleCode, m.PriceMonthly!.Value, m.PriceYearly, today)),
+                s.Cycle, s.CurrencyCode, m.PriceIsPlaceholder))
+            .ToList();
     }
 
     public static OverrideDto Override(OverrideRecord o, IReadOnlyList<PlanLimitRecord> planLimits) => new(
@@ -559,11 +590,27 @@ public static class SubscriptionViewBuilder
                 $"{Short(before.CurrentPeriodStart, today)} – {Short(before.CurrentPeriodEnd, today)}",
                 $"{Day(after.CurrentPeriodStart)} – {Day(after.CurrentPeriodEnd)}"));
 
-        if (before.PlanVersionId != after.PlanVersionId || before.LicensedUnits != after.LicensedUnits || before.Cycle != after.Cycle)
+        var planMoves = before.PlanVersionId != after.PlanVersionId || before.LicensedUnits != after.LicensedUnits || before.Cycle != after.Cycle;
+        if (planMoves)
         {
             lines.Add(new("Plan",
-                $"{before.PlanName} v{before.PlanVersion} · {before.LicensedUnits} units · {before.Cycle}",
-                $"{after.PlanName} v{after.PlanVersion} · {after.LicensedUnits} units · {after.Cycle}"));
+                $"{before.PlanName} v{before.PlanVersion} · {PlanVersionInfo.TermsText(before.PricingModel, before.LicensedUnits, before.Cycle, " · ")}",
+                $"{after.PlanName} v{after.PlanVersion} · {PlanVersionInfo.TermsText(after.PricingModel, after.LicensedUnits, after.Cycle, " · ")}"));
+        }
+
+        foreach (var added in after.AddOns.Where(a => a.Renews && !before.AddOns.Any(b => b.Renews && b.ModuleCode == a.ModuleCode)))
+            lines.Add(new(SubscriptionLabels.Module(added.ModuleCode), "off",
+                $"{Money(after.AddOnAmount(added), after.CurrencyCode)} / {CycleWord(after.Cycle)}", "good"));
+        foreach (var gone in before.AddOns.Where(b => b.Renews && !after.AddOns.Any(a => a.Renews && a.ModuleCode == b.ModuleCode)))
+        {
+            var ending = after.AddOns.FirstOrDefault(a => a.ModuleCode == gone.ModuleCode);
+            lines.Add(new(SubscriptionLabels.Module(gone.ModuleCode),
+                $"{Money(before.AddOnAmount(gone), before.CurrencyCode)} / {CycleWord(before.Cycle)}",
+                ending?.EndsOn is { } last ? $"works until {Day(last)}" : planMoves ? "part of the new plan" : "off today", "warn"));
+        }
+
+        if (planMoves || before.RecurringAmount != after.RecurringAmount)
+        {
             lines.Add(new("Recurring amount",
                 $"{Money(before.RecurringAmount, before.CurrencyCode)} / {CycleWord(before.Cycle)}",
                 $"{Money(after.RecurringAmount, after.CurrencyCode)} / {CycleWord(after.Cycle)}", Strong: true));
@@ -690,6 +737,13 @@ public static class SubscriptionViewBuilder
             changes.Add($"Added: {SubscriptionLabels.Module(added)}");
         foreach (var removed in published.Modules.Except(draft.Modules, StringComparer.OrdinalIgnoreCase))
             changes.Add($"Removed: {SubscriptionLabels.Module(removed)}");
+
+        foreach (var code in draft.AddOnPrices.Concat(published.AddOnPrices).Select(p => p.ModuleCode).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            decimal Price(PlanVersionDto version) => version.AddOnPrices
+                .FirstOrDefault(p => string.Equals(p.ModuleCode, code, StringComparison.OrdinalIgnoreCase))?.PriceMonthly ?? 0m;
+            Number($"{SubscriptionLabels.Module(code)} add-on", Price(published), Price(draft), " / company / month");
+        }
 
         return changes.Count == 0 ? ["No changes compared with the published version."] : changes;
     }

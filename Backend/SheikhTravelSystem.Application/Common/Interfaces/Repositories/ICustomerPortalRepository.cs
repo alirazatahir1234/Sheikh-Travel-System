@@ -78,10 +78,14 @@ public interface ICustomerPortalRepository
 
     Task InsertBookingSeatAsync(int bookingId, string seatLabel, CancellationToken cancellationToken = default);
 
-    Task<(int Status, int? VehicleId)?> GetBookingStatusVehicleAsync(
+    Task<(int Status, int? VehicleId, DateTime PickupTime)?> GetBookingStatusVehicleAsync(
         int tenantId, int bookingId, CancellationToken cancellationToken = default);
 
-    Task<(decimal? Speed, DateTime? UpdatedAt)?> GetVehicleLiveLocationAsync(
+    /// <summary>
+    /// The vehicle's last speed with the time of the GPS fix behind it. Null when the vehicle is not this
+    /// company's, or the company has no recorded fix for it.
+    /// </summary>
+    Task<PortalVehicleLiveLocation?> GetVehicleLiveLocationAsync(
         int tenantId, int vehicleId, CancellationToken cancellationToken = default);
 
     Task<string?> GetStartedBookingDriverPhoneAsync(
@@ -159,6 +163,9 @@ public sealed class PortalBookingDetailHeadRow
     public decimal? DriverRating { get; init; }
     public int? DriverYears { get; init; }
 }
+
+/// <param name="UpdatedAt">When the position was recorded (UTC), not when the tracker was last in contact.</param>
+public sealed record PortalVehicleLiveLocation(decimal? Speed, DateTime UpdatedAt);
 
 public sealed class PortalInvoiceRow
 {
