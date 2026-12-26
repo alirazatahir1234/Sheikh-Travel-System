@@ -153,6 +153,82 @@ public static class PlanVerticalCatalog
             ? null
             : All.FirstOrDefault(v => string.Equals(v.Code, code, System.StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Platform / Shared / VerticalOwned band of a module.</summary>
+    public enum ModuleBand { Platform, Shared, VerticalOwned }
+
+    /// <summary>Module ownership — mirrors `classifyModule` in the ERP's plan-vertical-catalog.ts.</summary>
+    private static readonly Dictionary<string, (ModuleBand Band, string? OwningVertical)> ModuleBandMap =
+        new(System.StringComparer.OrdinalIgnoreCase)
+        {
+            // Platform shell — always on, never owned by a vertical.
+            { "DASHBOARD", (ModuleBand.Platform, null) },
+            { "ACCESS",    (ModuleBand.Platform, null) },
+
+            // Shared ERP — reusable across verticals.
+            { "CRM",       (ModuleBand.Shared, null) },
+            { "FINANCE",   (ModuleBand.Shared, null) },
+            { "HR",        (ModuleBand.Shared, null) },
+            { "ANALYTICS", (ModuleBand.Shared, null) },
+            { TenantModuleCatalog.AiAssistantModuleCode, (ModuleBand.Shared, null) },
+
+            // Fleet Tracking.
+            { "GPS",    (ModuleBand.VerticalOwned, FleetTrackingCode) },
+            { "FLEET",  (ModuleBand.VerticalOwned, FleetTrackingCode) },
+            { AlertModuleCatalog.AlertsModuleCode, (ModuleBand.VerticalOwned, FleetTrackingCode) },
+
+            // Vehicle Rental.
+            { "RENTAL", (ModuleBand.VerticalOwned, VehicleRentalCode) },
+
+            // Travel & Visa.
+            { "TRAVEL_AGENCY", (ModuleBand.VerticalOwned, TravelVisaCode) },
+            { "TRAVEL",        (ModuleBand.VerticalOwned, TravelVisaCode) },
+            { "BOOKINGS",      (ModuleBand.VerticalOwned, TravelVisaCode) },
+
+            // Cargo & Logistics.
+            { "CARGO_CLEARANCE", (ModuleBand.VerticalOwned, CargoLogisticsCode) }
+        };
+
+    /// <summary>
+    /// Band + owning vertical of a module. A code not in the map is treated as Shared with no
+    /// owner (permissive by default — unknown modules do not block publish). Every <c>ALERT_*</c>
+    /// code is a Fleet Tracking child.
+    /// </summary>
+    public static (ModuleBand Band, string? OwningVertical) ClassifyModule(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return (ModuleBand.Shared, null);
+        var key = code.Trim().ToUpperInvariant();
+        if (ModuleBandMap.TryGetValue(key, out var hit)) return hit;
+        if (key.StartsWith("ALERT_", System.StringComparison.Ordinal))
+            return (ModuleBand.VerticalOwned, FleetTrackingCode);
+        return (ModuleBand.Shared, null);
+    }
+
+    /// <summary>
+    /// Legacy <c>PlanGroup</c> strings seeded before the vertical redesign. Maps the free-text
+    /// labels back to the new vertical codes so the forbidden-module validator can run against
+    /// existing drafts without a schema migration.
+    /// </summary>
+    private static readonly Dictionary<string, string> LegacyPlanGroupAliases =
+        new(System.StringComparer.OrdinalIgnoreCase)
+        {
+            { "Standard", FleetTrackingCode },
+            { "Rental", VehicleRentalCode },
+            { "Fleet", FleetTrackingCode },
+            { "Travel", TravelVisaCode },
+            { "Enterprise", EnterpriseCode }
+        };
+
+    /// <summary>Resolves a vertical from either a vertical code or a legacy <c>PlanGroup</c> label.</summary>
+    public static Entry? ResolveByCodeOrLegacyGroup(string? codeOrGroup)
+    {
+        if (string.IsNullOrWhiteSpace(codeOrGroup)) return null;
+        var direct = TryResolve(codeOrGroup);
+        if (direct is not null) return direct;
+        return LegacyPlanGroupAliases.TryGetValue(codeOrGroup.Trim(), out var mapped)
+            ? TryResolve(mapped)
+            : null;
+    }
+
     /// <summary>
     /// Modules required for a plan of <paramref name="verticalCode"/>, honouring the Enterprise
     /// composition (union of every included vertical's <c>RequiredModuleCodes</c>). An unknown

@@ -29,12 +29,27 @@ public sealed class SavePlanVersionCommandValidator : AbstractValidator<SavePlan
             .Matches("^[A-Za-z][A-Za-z0-9_]{1,39}$")
             .WithMessage("The plan code is 2 to 40 letters, digits or underscores, starting with a letter.")
             .When(x => !string.IsNullOrEmpty(x.PlanCode));
-        RuleFor(x => x.PlanName).NotEmpty().MaximumLength(100).When(x => x.PlanVersionId is null && x.Draft is not null);
-        RuleFor(x => x.PlanCode).NotEmpty().When(x => x.PlanVersionId is null);
+        RuleFor(x => x.PlanName)
+            .NotEmpty().WithMessage("A plan name is required.")
+            .MaximumLength(100)
+            .When(x => x.PlanVersionId is null && x.Draft is not null);
+        RuleFor(x => x.PlanDescription)
+            .NotEmpty().WithMessage("A plan description is required.")
+            .MaximumLength(500)
+            .When(x => x.PlanVersionId is null && x.Draft is not null);
+        RuleFor(x => x.PlanCode)
+            .NotEmpty().WithMessage("A plan code is required.")
+            .When(x => x.PlanVersionId is null);
         RuleFor(x => x.Draft).NotNull().When(x => x.PlanVersionId is not null);
 
         When(x => x.Draft is not null, () =>
         {
+            RuleFor(x => x.Draft!.PlanName)
+                .MaximumLength(100)
+                .When(x => !string.IsNullOrWhiteSpace(x.Draft!.PlanName));
+            RuleFor(x => x.Draft!.PlanDescription)
+                .MaximumLength(500)
+                .When(x => !string.IsNullOrWhiteSpace(x.Draft!.PlanDescription));
             RuleFor(x => x.Draft!.PricingModel).Must(m => PricingModels.Contains(m)).WithMessage("Pricing is per vehicle or a flat fee.");
             RuleFor(x => x.Draft!.CurrencyCode).NotEmpty().Length(3);
             RuleFor(x => x.Draft!.UnitPriceMonthly).GreaterThanOrEqualTo(0);
@@ -53,17 +68,20 @@ public sealed class SavePlanVersionCommandValidator : AbstractValidator<SavePlan
             RuleFor(x => x.Draft!.RetentionDays).InclusiveBetween(0, 3650);
             RuleFor(x => x.Draft!).Must(d => d.OfferMonthly || d.OfferQuarterly || d.OfferYearly)
                 .WithMessage("Offer at least one billing cycle.");
-            RuleFor(x => x.Draft!.ReminderDays).Must(days => days.All(d => d is >= -60 and <= 0))
+            RuleFor(x => x.Draft!.ReminderDays).Must(days => (days ?? []).All(d => d is >= -60 and <= 0))
                 .WithMessage("Reminders are sent on or before the due date: 0 to -60 days.");
             RuleFor(x => x.Draft!.Modules).NotEmpty().WithMessage("A plan includes at least one module.");
             RuleForEach(x => x.Draft!.Modules)
                 .Must(code => SubscriptionLabels.AssignableModules.Contains(code, StringComparer.OrdinalIgnoreCase))
-                .WithMessage("'{PropertyValue}' is not a module a company can have.");
+                .WithMessage("'{PropertyValue}' is not a module a company can have.")
+                .When(x => x.Draft!.Modules is not null);
             RuleForEach(x => x.Draft!.AddOnModules)
                 .Must(code => SubscriptionLabels.AssignableModules.Contains(code, StringComparer.OrdinalIgnoreCase))
-                .WithMessage("'{PropertyValue}' is not a module a company can have.");
+                .WithMessage("'{PropertyValue}' is not a module a company can have.")
+                .When(x => x.Draft!.AddOnModules is not null);
             RuleForEach(x => x.Draft!.Limits)
-                .Must(l => l.Value is null or >= 0).WithMessage("A limit is zero or more, or empty for unlimited.");
+                .Must(l => l.Value is null or >= 0).WithMessage("A limit is zero or more, or empty for unlimited.")
+                .When(x => x.Draft!.Limits is not null);
         });
     }
 }
@@ -86,6 +104,20 @@ public sealed class SavePlanVersionCommandHandler(ISubscriptionRepository reposi
                     .Select(m => m.Trim().ToUpperInvariant())
                     .Distinct().ToList()
             };
+
+        // Chunk D guardrail: reject a draft that mixes modules from another vertical. The vertical
+        // is read from `PlanGroup` until B.4 wires a dedicated `VerticalCode` column; unknown
+        // plan groups skip the check (legacy drafts stay editable).
+        if (draft is not null)
+        {
+            var enforcement = PlanVerticalEnforcement.Validate(
+                verticalCodeOrLegacyGroup: draft.PlanGroup,
+                modules: draft.Modules,
+                addOnModules: draft.AddOnModules,
+                includedVerticals: null); // MULTI_VERTICAL_BACKEND_PENDING(B.4): wire draft.IncludedVerticals here.
+            if (!enforcement.IsValid)
+                throw new SubscriptionRuleException(enforcement.ErrorMessage!);
+        }
 
         if (request.PlanVersionId is { } versionId)
         {
