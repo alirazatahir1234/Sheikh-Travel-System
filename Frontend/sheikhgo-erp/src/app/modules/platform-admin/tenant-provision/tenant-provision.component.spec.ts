@@ -12,6 +12,12 @@ import { UiSelectComponent } from '../../../shared/components/ui/select/ui-selec
 import { UiToastService } from '../../../shared/components/ui/toast/ui-toast.service';
 import { TenantProvisionComponent } from './tenant-provision.component';
 
+/** Today's date as the form's date input expects it. Needed since the Start Date no longer defaults to today. */
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const COUNTRIES = [
   { name: 'Pakistan', currencyCode: 'PKR', timeZone: 'Asia/Karachi' },
   { name: 'Qatar', currencyCode: 'QAR', timeZone: 'Asia/Qatar' },
@@ -190,6 +196,7 @@ describe('TenantProvisionComponent', () => {
   it('submits the picked country with its currency and time zone', () => {
     setup(workingLookup());
     component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+    component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
     component.adminGroup.patchValue({
       adminFullName: 'Test Admin', adminEmail: 'admin@example.com', adminPassword: 'not-a-real-secret'
     });
@@ -353,6 +360,7 @@ describe('TenantProvisionComponent', () => {
   describe('security', () => {
     function fillRequired(): void {
       component.profileGroup.patchValue({ name: 'Acme Fleet', slug: 'acme-fleet' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({
         adminFullName: 'Jane Admin', adminEmail: 'jane@acme.example', adminPassword: 'password123'
       });
@@ -370,11 +378,14 @@ describe('TenantProvisionComponent', () => {
       expect(provisionTenant.calls.mostRecent().args[0].isAuditLoggingEnabled).toBeTrue();
     });
 
-    it('shows MFA as not available and never sends it on', () => {
+    it('hides MFA from the UI and never sends it on', () => {
       setup(workingLookup());
 
+      // Row removed from the template until multi-factor sign-in actually ships.
+      expect(fixture.nativeElement.querySelector('[formControlName="isMfaRequired"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#mfa-unavailable')).toBeNull();
+      // Control stays in the group as a disabled false so the payload is deterministic.
       expect(component.securityGroup.get('isMfaRequired')?.disabled).toBeTrue();
-      expect(fixture.nativeElement.querySelector('#mfa-unavailable')?.textContent).toContain('Not available yet');
 
       fillRequired();
       component.submit();
@@ -405,6 +416,7 @@ describe('TenantProvisionComponent', () => {
   describe('administrator access', () => {
     function fillRequired(): void {
       component.profileGroup.patchValue({ name: 'Acme Fleet', slug: 'acme-fleet' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({ adminFullName: 'Jane Admin', adminEmail: 'jane@acme.example' });
     }
 
@@ -595,6 +607,7 @@ describe('TenantProvisionComponent', () => {
 
     function submit(): Record<string, unknown> {
       component.profileGroup.patchValue({ name: 'Nexus Travels', slug: 'nexus-travels' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({ adminFullName: 'Jane Admin', adminEmail: 'jane@nexus.example' });
       fixture.detectChanges();
       component.submit();
@@ -698,6 +711,7 @@ describe('TenantProvisionComponent', () => {
   describe('company record', () => {
     function fillRequired(): void {
       component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
     }
 
@@ -777,17 +791,25 @@ describe('TenantProvisionComponent', () => {
   describe('start date', () => {
     function fillRequired(): void {
       component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
     }
 
-    it('sends subscriptionStartDate and no end date in the payload', () => {
+    it('defaults the start date to empty and marks the form invalid until the admin picks one', () => {
+      setup(workingLookup());
+
+      expect(component.planGroup.get('subscriptionStartDate')!.value).toBeNull();
+      expect(component.form.valid).toBeFalse();
+    });
+
+    it('sends the picked subscriptionStartDate and no end date in the payload', () => {
       setup(workingLookup());
       fillRequired();
 
       component.submit();
 
       const payload = provisionTenant.calls.mostRecent().args[0];
-      expect(payload.subscriptionStartDate).toBeDefined();
+      expect(payload.subscriptionStartDate).toBe(todayIso());
       expect(payload.subscriptionEndDate).toBeUndefined();
     });
 
@@ -838,6 +860,7 @@ describe('TenantProvisionComponent', () => {
 
     function fillRest(): void {
       component.profileGroup.patchValue({ name: 'Gulf Fleet' }, { emitEvent: false });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
     }
 
@@ -992,6 +1015,7 @@ describe('TenantProvisionComponent', () => {
   describe('conflict error handling', () => {
     function fillAllRequired(): void {
       component.profileGroup.patchValue({ name: 'Gulf Fleet', slug: 'gulf-fleet' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
       component.adminGroup.patchValue({ adminFullName: 'Test Admin', adminEmail: 'admin@example.com' });
     }
 
@@ -1035,6 +1059,69 @@ describe('TenantProvisionComponent', () => {
       fixture.detectChanges();
 
       expect(toast.error).toHaveBeenCalled();
+    }));
+  });
+
+  describe('Phase 1 refactor', () => {
+    it('A1: Licensed GPS Devices and Billed Vehicles track independently', () => {
+      setup(workingLookup());
+      component.planGroup.patchValue({ planName: 'ENTERPRISE', maxGpsDevices: 3 });
+
+      expect(component.licensedDevices).toBe(3);
+      expect(component.quote?.billedUnits).toBe(30);
+    });
+
+    it('A2: yearly discount line expands into list / discount / final', () => {
+      setup(workingLookup());
+      component.planGroup.patchValue({
+        planName: 'ENTERPRISE', billingCycle: 'Yearly', maxGpsDevices: 30
+      });
+
+      const quote = component.quote!;
+      // 5500 × 12 × 30 = 1,980,000 list; 15% discount = 297,000; net 1,683,000.
+      expect(quote.yearly).toBe(1_683_000);
+      expect(component.summaryYearlyList).toBe(1_980_000);
+      expect(quote.yearlyDiscountPct).toBe(15);
+    });
+
+    it('A3: tenant profile ticks once Name and Slug are valid, even while slug is checking', () => {
+      setup(workingLookup());
+      component.profileGroup.patchValue({ name: 'Acme', slug: 'acme' });
+
+      const profileItem = component.checklistItems.find(i => i.label === 'Tenant profile defined');
+      expect(profileItem?.done).toBeTrue();
+    });
+
+    it('A4: activeModuleCount tracks the moduleCodes array exactly', () => {
+      setup(workingLookup());
+      const initial = component.activeModuleCount;
+
+      component.planGroup.get('moduleCodes')!.setValue(['DASHBOARD', 'FLEET', 'GPS']);
+      expect(component.activeModuleCount).toBe(3);
+
+      component.planGroup.get('moduleCodes')!.setValue([]);
+      expect(component.activeModuleCount).toBe(0);
+      expect(initial).toBeGreaterThan(0);
+    });
+
+    it('A5: MFA toggle is not rendered in the Security card', () => {
+      setup(workingLookup());
+
+      const mfa = fixture.nativeElement.querySelector('[formControlName="isMfaRequired"]');
+      expect(mfa).toBeNull();
+    });
+
+    it('A5: payload still carries isMfaRequired:false even with the row hidden', fakeAsync(() => {
+      setup(workingLookup());
+      component.profileGroup.patchValue({ name: 'Acme', slug: 'acme' });
+      component.planGroup.patchValue({ subscriptionStartDate: todayIso() });
+      component.adminGroup.patchValue({ adminFullName: 'Jane', adminEmail: 'jane@acme.example' });
+
+      component.submit();
+      tick();
+
+      const payload = provisionTenant.calls.mostRecent().args[0];
+      expect(payload.isMfaRequired).toBeFalse();
     }));
   });
 });

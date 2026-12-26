@@ -99,12 +99,8 @@
             <span class="profile-hint profile-hint--spacer" aria-hidden="true">&nbsp;</span>
           </div>
 
-          <ui-select
-            class="profile-select"
-            label="Tenant Type"
-            formControlName="tenantType"
-            [options]="tenantTypeOptions"
-            placeholder="Select tenant type" />
+          <!-- Tenant Type kept as a hidden FormControl: the payload field still carries the
+               default so the API contract is unchanged. Industry Type is what admins pick now. -->
 
           <ui-select
             class="profile-select"
@@ -522,18 +518,15 @@
           <h3>Security &amp; Compliance</h3>
         </div>
         <div class="toggle-grid">
-          <div class="toggle-row">
-            <div>
-              <strong>MFA Required for All Users</strong>
-              <p id="mfa-unavailable">Not available yet: multi-factor sign-in is not built, so nothing would be enforced.</p>
-            </div>
-            <mat-slide-toggle formControlName="isMfaRequired" aria-describedby="mfa-unavailable"></mat-slide-toggle>
-          </div>
+          <!-- MFA row is intentionally hidden until multi-factor sign-in actually ships; the
+               isMfaRequired FormControl stays in the group as a disabled value so the submit
+               payload still carries isMfaRequired:false and existing specs continue to compile. -->
           <div class="toggle-row toggle-row--inline">
             <div><strong>Enforce Password Expiry</strong><p>Rotate credentials periodically</p></div>
             <div class="toggle-row__controls">
               <input *ngIf="securityGroup.get('enforcePasswordExpiry')?.value"
                 class="stb-input inline-num" type="number" formControlName="passwordExpiryDays"
+                placeholder="e.g. 30"
                 aria-label="Password expiry days" />
               <span class="unit" *ngIf="securityGroup.get('enforcePasswordExpiry')?.value">days</span>
               <mat-slide-toggle formControlName="enforcePasswordExpiry"></mat-slide-toggle>
@@ -544,6 +537,7 @@
             <div class="toggle-row__controls">
               <input *ngIf="securityGroup.get('enforceSessionTimeout')?.value"
                 class="stb-input inline-num" type="number" formControlName="sessionTimeoutMinutes"
+                placeholder="e.g. 15"
                 aria-label="Session timeout minutes" />
               <span class="unit" *ngIf="securityGroup.get('enforceSessionTimeout')?.value">min</span>
               <mat-slide-toggle formControlName="enforceSessionTimeout"></mat-slide-toggle>
@@ -552,7 +546,13 @@
         </div>
         <p class="section-label">Compliance Protocols</p>
         <div class="toggle-grid">
-          <div class="toggle-row"><div><strong>GDPR Compliance Enabled</strong></div><mat-slide-toggle formControlName="isGdprEnabled"></mat-slide-toggle></div>
+          <div class="toggle-row">
+            <div>
+              <strong>GDPR Compliance Enabled</strong>
+              <p>{{ gdprHint }}</p>
+            </div>
+            <mat-slide-toggle formControlName="isGdprEnabled"></mat-slide-toggle>
+          </div>
           <div class="toggle-row toggle-row--fixed" id="audit-always-on">
             <div><strong>Audit Logging (7 Years)</strong><p>Every change is recorded. This cannot be switched off.</p></div>
             <span class="always-on"><mat-icon>lock</mat-icon> Always on</span>
@@ -571,12 +571,9 @@
             <label for="org-head-office">Head Office Name</label>
             <input id="org-head-office" class="stb-input" type="text" formControlName="headOfficeName" (keydown)="blockOrgNameKey($event)" />
             <span class="stb-error" *ngIf="organizationGroup.get('headOfficeName')?.hasError('lettersOnly') && organizationGroup.get('headOfficeName')?.touched">Letters only, no numbers</span>
+            <span class="profile-hint">The first branch is created with this name.</span>
           </div>
-          <div class="stb-field">
-            <label for="org-default-branch">Default Branch</label>
-            <input id="org-default-branch" class="stb-input" type="text" formControlName="defaultBranchName" (keydown)="blockOrgNameKey($event)" />
-            <span class="stb-error" *ngIf="organizationGroup.get('defaultBranchName')?.hasError('lettersOnly') && organizationGroup.get('defaultBranchName')?.touched">Letters only, no numbers</span>
-          </div>
+          <!-- Default Branch input removed: its name is derived from Head Office in buildPayload(). -->
         </div>
         <div class="stb-field stb-field--full">
           <label for="org-departments">Department Structure</label>
@@ -631,7 +628,13 @@
               inputmode="email"
               formControlName="billingEmail"
               placeholder="billing@example.com"
-              autocomplete="email" />
+              autocomplete="email"
+              [attr.readonly]="billingEmailSameAsAdmin ? '' : null" />
+            <mat-checkbox class="profile-hint billing-same-as-admin"
+              [checked]="billingEmailSameAsAdmin"
+              (change)="setBillingEmailSameAsAdmin($event.checked)">
+              Same as admin email
+            </mat-checkbox>
             <span
               class="stb-error"
               *ngIf="billingGroup.get('billingEmail')?.hasError('email') && billingGroup.get('billingEmail')?.touched">
@@ -676,9 +679,29 @@
           <div><dt>User Quota</dt><dd>{{ summaryUserQuota }}</dd></div>
           <div *ngIf="hasGps"><dt>Licensed GPS Devices</dt><dd>{{ licensedDevices }}</dd></div>
           <ng-container *ngIf="quote as q; else summaryPriceUnavailable">
-            <div *ngIf="!q.flat"><dt>Billed Vehicles</dt><dd>{{ q.billedUnits }}</dd></div>
+            <div *ngIf="hasGps && !q.flat">
+              <dt>Billed Vehicles</dt>
+              <dd>
+                {{ q.billedUnits }}
+                <small *ngIf="q.billedUnits > licensedDevices" class="summary-hint">
+                  Plan minimum of {{ q.billedUnits }} vehicles applies
+                </small>
+              </dd>
+            </div>
             <div><dt>Billing</dt><dd>{{ billingCycle }}</dd></div>
-            <div *ngIf="isYearly"><dt>Price per year</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd></div>
+            <ng-container *ngIf="isYearly">
+              <ng-container *ngIf="!q.yearlyExact && q.yearlyDiscountPct > 0 && summaryYearlyList !== null">
+                <div><dt>Price per year (list)</dt><dd>{{ money(summaryYearlyList, q.currencyCode) }}</dd></div>
+                <div class="summary-discount">
+                  <dt>Yearly discount ({{ q.yearlyDiscountPct }}%)</dt>
+                  <dd>−{{ money(summaryYearlyList - q.yearly, q.currencyCode) }}</dd>
+                </div>
+                <div><dt>Final yearly amount</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd></div>
+              </ng-container>
+              <div *ngIf="q.yearlyExact || q.yearlyDiscountPct <= 0 || summaryYearlyList === null">
+                <dt>Price per year</dt><dd>{{ money(q.yearly, q.currencyCode) }}</dd>
+              </div>
+            </ng-container>
             <div *ngIf="!isYearly"><dt>Price per month</dt><dd>{{ money(q.monthly, q.currencyCode) }}</dd></div>
             <div><dt>Trial</dt><dd>{{ q.trialDays > 0 ? q.trialDays + ' days' : 'None' }}</dd></div>
           </ng-container>
