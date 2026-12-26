@@ -23,6 +23,7 @@ using SheikhTravelSystem.Application.Features.Subscriptions.GetTenantBilling;
 using SheikhTravelSystem.Application.Features.Subscriptions.GetTenantDeviceLicences;
 using SheikhTravelSystem.Application.Features.Subscriptions.GetTenantEntitlements;
 using SheikhTravelSystem.Application.Features.Subscriptions.GetTenantSubscription;
+using SheikhTravelSystem.Application.Features.Subscriptions.GetVerticalCatalog;
 using SheikhTravelSystem.Application.Features.Subscriptions.IssueCreditNote;
 using SheikhTravelSystem.Application.Features.Subscriptions.PublishPlanVersion;
 using SheikhTravelSystem.Application.Features.Subscriptions.RecordPayment;
@@ -328,6 +329,12 @@ public class PlatformPlansController : BaseApiController
     [HttpGet]
     public async Task<IActionResult> GetCatalog()
         => Ok(await Mediator.Send(new GetPlanCatalogQuery()));
+
+    /// <summary>The five business verticals (Fleet Tracking, Rental, Travel & Visa, Cargo, Enterprise).</summary>
+    [RequirePermission(SubscriptionPermissions.View)]
+    [HttpGet("verticals")]
+    public async Task<IActionResult> GetVerticals()
+        => Ok(await Mediator.Send(new GetVerticalCatalogQuery()));
 
     [RequirePermission(SubscriptionPermissions.View)]
     [HttpGet("versions/{planVersionId:int}")]
