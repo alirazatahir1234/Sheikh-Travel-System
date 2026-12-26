@@ -27,6 +27,7 @@ public class GetDriverAppDocumentsQueryHandler(
     [
         ("Registration", "Vehicle Registration"),
         ("Insurance", "Insurance"),
+        ("Fitness", "Fitness Certificate"),
         ("Permit", "Permit")
     ];
 

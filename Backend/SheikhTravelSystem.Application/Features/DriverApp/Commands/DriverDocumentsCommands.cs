@@ -31,6 +31,7 @@ public class UploadDriverAppDocumentCommandValidator : AbstractValidator<UploadD
     {
         VehicleDocumentTypes.Registration,
         VehicleDocumentTypes.Insurance,
+        VehicleDocumentTypes.Fitness,
         VehicleDocumentTypes.Permit
     };
 
@@ -123,6 +124,7 @@ public class UploadDriverAppDocumentCommandHandler(
             "BackgroundCheck" => "Background Check",
             "Registration" => "Vehicle Registration",
             "Insurance" => "Insurance",
+            "Fitness" => "Fitness Certificate",
             "Permit" => "Permit",
             _ => type
         };
